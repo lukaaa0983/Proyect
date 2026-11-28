@@ -245,64 +245,69 @@ html #sendBtn svg{display:block}
 </style>
 
 <style id="wa-chat-header-final">
+/* Cabecera del chat: medidas tomadas de WhatsApp oficial (1080 px de ancho = 2.75 px por px CSS) */
 #header.wa-chat-header {
-  height:60px; min-height:60px; padding:0 8px 0 10px;
-  gap:0; background:#202c33!important; border:0!important;
+  height:54px; min-height:54px; padding:0; gap:0;
+  background:#0b1014!important; border:0!important;
+  border-bottom:1px solid #23282c!important;
   display:flex; align-items:center; flex-shrink:0;
 }
 #header .wa-back {
-  width:38px; height:48px; flex:0 0 38px; border:0;
-  background:transparent; color:#e9edef; display:flex;
+  width:48px; height:54px; flex:0 0 48px; border:0;
+  background:transparent; color:#f8f9fd; display:flex;
   align-items:center; justify-content:center; padding:0;
 }
-#header .wa-back svg {
-  width:25px; height:25px; fill:none; stroke:currentColor;
-  stroke-width:2; stroke-linecap:round; stroke-linejoin:round;
-}
+#header .wa-back svg { width:24px; height:24px; fill:currentColor; stroke:none; }
 #header .wa-chat-avatar {
-  width:42px!important; height:42px!important;
-  flex:0 0 42px; margin:0 10px 0 0;
-  border:0!important; background:#374248!important;
-  color:#e9edef!important; font-size:18px!important;
+  width:36px!important; height:36px!important;
+  flex:0 0 36px; margin:0 0 0 4px; padding:0;
+  border:0!important; border-radius:50%;
+  background-color:#2d2c53!important;
+  color:transparent!important; font-size:0!important;
+  display:flex; align-items:center; justify-content:center;
   overflow:hidden; cursor:pointer;
 }
+#header .wa-chat-avatar svg { width:100%; height:100%; display:block; }
 #header .wa-chat-avatar img {
   width:100%; height:100%; object-fit:cover; border-radius:50%;
 }
 #header #header-info {
-  flex:1; min-width:0; display:flex; flex-direction:column;
-  justify-content:center; gap:2px; cursor:pointer; padding:0;
+  flex:1; min-width:0; margin-left:13px; display:flex;
+  flex-direction:column; justify-content:center;
+  cursor:pointer; padding:0;
 }
 #header #chatName {
-  font-size:16px; line-height:21px; font-weight:600;
-  color:#e9edef; white-space:nowrap; overflow:hidden;
+  font-size:18px; line-height:22px; font-weight:400;
+  color:#f8f9fd!important; white-space:nowrap; overflow:hidden;
   text-overflow:ellipsis;
 }
 #header #chatStatus {
-  font-size:12px; line-height:16px; color:#aebac1;
+  font-size:13px; line-height:16px; color:#8696a0;
   margin:0; white-space:nowrap; overflow:hidden;
+  text-overflow:ellipsis;
 }
 #header #chatStatus:empty { display:none; }
 #header .wa-head-action {
-  width:42px; height:48px; flex:0 0 42px;
+  width:44px; height:54px; flex:0 0 44px;
   display:flex; align-items:center; justify-content:center;
-  padding:0; border:0; background:transparent; color:#e9edef;
+  padding:0; border:0; background:transparent; color:#f8f9fd;
 }
 #header .wa-head-action svg {
   width:24px; height:24px; fill:none; stroke:currentColor;
   stroke-width:1.9; stroke-linecap:round; stroke-linejoin:round;
 }
-#header .wa-more { width:34px; flex-basis:34px; }
 #header .wa-more svg { fill:currentColor; stroke:none; }
-@media(max-width:380px) {
-  #header.wa-chat-header { padding-left:5px; padding-right:4px; }
-  #header .wa-chat-avatar {
-    width:39px!important; height:39px!important;
-    flex-basis:39px; margin-right:8px;
-  }
-  #header .wa-head-action { width:36px; flex-basis:36px; }
-  #header .wa-more { width:28px; flex-basis:28px; }
+#header .wa-back:active, #header .wa-head-action:active { background:rgba(255,255,255,.08); }
+@media(max-width:340px) {
+  #header .wa-head-action { width:38px; flex-basis:38px; }
+  #header #chatName { font-size:17px; }
 }
+/* Menú de 3 puntos: mismo estilo que el menú principal del panel */
+#cmenu { top:8px; right:8px; min-width:250px; max-width:calc(100vw - 24px); background:#233138; border-radius:4px; padding:6px 0; box-shadow:0 5px 18px rgba(0,0,0,.45); }
+#cmenu .cm-item { height:48px; padding:0 17px; font-size:15px; display:flex; align-items:center; }
+#cmenu .cm-item:active { background:#34434a; }
+#cmenu .cm-item.sep { border-top:0; }
+#pgToast { position:fixed; left:50%; bottom:90px; transform:translateX(-50%); background:#2a3942; color:#e9edef; padding:11px 18px; border-radius:20px; z-index:9999; font-size:14px; max-width:88vw; text-align:center; display:none; }
 </style>
 </head>
 <body>
@@ -311,11 +316,11 @@ html #sendBtn svg{display:block}
   <header id="header" class="wa-chat-header">
     <button class="wa-back" type="button" aria-label="Volver"
       onclick="history.length > 1 ? history.back() : location.href='/'">
-      <svg viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg>
+      <svg viewBox="0 0 24 24"><path d="M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z"/></svg>
     </button>
     <div class="avatar wa-chat-avatar" id="avatar"
       role="button" tabindex="0" aria-label="Ver contacto"
-      onclick="openChatProfile()">?</div>
+      onclick="openChatProfile()"></div>
     <div id="header-info" role="button" tabindex="0"
       onclick="openChatProfile()">
       <div id="chatName">Cargando...</div>
@@ -323,7 +328,7 @@ html #sendBtn svg{display:block}
     </div>
     <button class="wa-head-action" id="hdrVideo" type="button"
       aria-label="Videollamada" onclick="callPeer(true)">
-      <svg viewBox="0 0 24 24"><path d="M15 10l5-3v10l-5-3"/><rect x="3" y="6" width="12" height="12" rx="2"/></svg>
+      <svg viewBox="0 0 24 24"><path d="M15.5 10.3l5.2-3v9.4l-5.2-3z"/><rect x="2.5" y="5.5" width="13" height="13" rx="2.5"/></svg>
     </button>
     <button class="wa-head-action" id="hdrCall" type="button"
       aria-label="Llamada" onclick="callPeer(false)">
@@ -332,9 +337,9 @@ html #sendBtn svg{display:block}
     <button class="wa-head-action wa-more" type="button"
       aria-label="Más opciones" onclick="toggleChatMenu(event)">
       <svg viewBox="0 0 24 24">
-        <circle cx="12" cy="5" r="1.7"/>
-        <circle cx="12" cy="12" r="1.7"/>
-        <circle cx="12" cy="19" r="1.7"/>
+        <circle cx="12" cy="5" r="1.8"/>
+        <circle cx="12" cy="12" r="1.8"/>
+        <circle cx="12" cy="19" r="1.8"/>
       </svg>
     </button>
   </header>
@@ -420,7 +425,9 @@ async function openGroupInfo() {
   <script src="/js/ui.js"></script>
   <script src="/js/chat.js"></script>
   <script src="/js/activity.js"></script>
+  <script src="/js/media-fix.js"></script>
   <script src="/js/photo.js"></script>
+  <script src="/js/chat-header.js"></script>
 <script>
 function openChatProfile() {
   location.href = (chatId.endsWith('@g.us')

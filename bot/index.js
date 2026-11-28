@@ -294,6 +294,27 @@ async function downloadMedia(conn, message) {
 // Nombre del chat. Los grupos se cachean para no pedir metadata por cada mensaje
 // (al recuperar mensajes pendientes eso saturaba la conexión y bloqueaba la cola).
 const groupNames = new Map();
+
+// Estado conocido de cada grupo (persistente). Baileys re-emite groups.update con el estado COMPLETO al conectar;
+// solo se avisa cuando un valor que ya conocíamos pasa a ser distinto. La primera vez que se ve un grupo no es un cambio.
+const GROUP_STATE_FILE = path.join(__dirname, 'grupos-estado.json');
+const groupState = new Map();
+try { for (const [k, v] of Object.entries(JSON.parse(fs.readFileSync(GROUP_STATE_FILE, 'utf8')))) groupState.set(k, v); } catch {}
+let groupStateTimer = null;
+function saveGroupState() {
+    clearTimeout(groupStateTimer);
+    groupStateTimer = setTimeout(() => { try { fs.writeFileSync(GROUP_STATE_FILE, JSON.stringify(Object.fromEntries(groupState))); } catch {} }, 2000);
+}
+function groupChanges(u) {
+    const prev = groupState.get(u.id) || {}, next = { ...prev }, changed = [];
+    for (const k of ['subject', 'announce', 'restrict']) {
+        if (u[k] === undefined || u[k] === null) continue;
+        if (prev[k] !== undefined && prev[k] !== u[k]) changed.push(k);
+        next[k] = u[k];
+    }
+    if (Object.keys(next).some(k => next[k] !== prev[k])) { groupState.set(u.id, next); saveGroupState(); }
+    return changed;
+}
 async function chatNameOf(conn, chatId, isGroup, pushName, fromMe) {
     if (isGroup) {
         const c = groupNames.get(chatId);
@@ -818,11 +839,10 @@ async function buildSocket() {
     conn.ev.on('groups.update', (list) => list.forEach(u => {
         if (u.subject) groupNames.set(u.id, { name: u.subject, exp: Date.now() + 10 * 60e3 });
         const say = text => post('/api/system-event', { chatId: u.id, text });
-        if (u.subject) say('El asunto del grupo cambió a "' + u.subject + '"');
-        if (u.announce === true)  say('Ahora solo los admins pueden enviar mensajes');
-        if (u.announce === false) say('Ahora todos pueden enviar mensajes');
-        if (u.restrict === true)  say('Ahora solo los admins pueden editar la info del grupo');
-        if (u.restrict === false) say('Ahora todos pueden editar la info del grupo');
+        const ch = groupChanges(u);   // solo lo que cambió de verdad respecto al estado conocido
+        if (ch.includes('subject'))  say('El asunto del grupo cambió a "' + u.subject + '"');
+        if (ch.includes('announce')) say(u.announce ? 'Ahora solo los admins pueden enviar mensajes' : 'Ahora todos pueden enviar mensajes');
+        if (ch.includes('restrict')) say(u.restrict ? 'Ahora solo los admins pueden editar la info del grupo' : 'Ahora todos pueden editar la info del grupo');
     }));
 
     conn.ws.on('CB:call', (n) => {

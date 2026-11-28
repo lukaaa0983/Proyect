@@ -43,3 +43,4 @@ node_modules/
 **/secrets.jsonl
 node_modules/
 bot/contactos.json
+bot/grupos-estado.json
