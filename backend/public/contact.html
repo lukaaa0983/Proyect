@@ -24,8 +24,8 @@ button{font:inherit;color:inherit}
 .topbtn{width:28px;height:42px;border:0;background:none;display:grid;place-items:center;padding:0}
 .topbtn svg{width:24px;height:24px;stroke:var(--text);fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 #hero{padding:0 16px 22px;text-align:center}
-#av{width:120px;height:120px;margin:0 auto 10px;border-radius:50%;overflow:hidden;background:#24213f;display:grid;place-items:center;color:#b49cff}
-#av svg{width:62px;height:62px;fill:currentColor}
+#av{width:120px;height:120px;margin:0 auto 10px;border-radius:50%;overflow:hidden;background:#2d2c53;display:grid;place-items:center;color:#a892ff}
+#av svg{width:51px;height:51px;fill:currentColor}
 #av img{width:100%;height:100%;object-fit:cover}
 #name{font-size:24px;line-height:30px;font-weight:400;overflow-wrap:anywhere;margin-top:4px}
 #num{font-size:16px;color:var(--muted);margin-top:5px;min-height:20px}
@@ -92,7 +92,7 @@ button{font:inherit;color:inherit}
 <nav id="acts">
  <button class="act" onclick="callContact()">
   <span class="act-icon"><svg viewBox="0 0 24 24"><path d="M5 4h4l2 5-3 2a15 15 0 0 0 5 5l2-3 5 2v4c0 1-1 2-2 2C10 21 3 14 3 6c0-1 1-2 2-2z"/></svg></span>
-  <span class="act-label">Llamar</span>
+  <span class="act-label">Audio</span>
  </button>
  <button class="act" onclick="videoContact()">
   <span class="act-icon"><svg viewBox="0 0 24 24"><rect x="3" y="6" width="12" height="12" rx="2"/><path d="M15 10l6-3v10l-6-3z"/></svg></span>
@@ -120,7 +120,7 @@ button{font:inherit;color:inherit}
 const id = new URLSearchParams(location.search).get('id') || '';
 const $ = s => document.getElementById(s);
 const digitsOf = j => String(j || '').split('@')[0].split(':')[0].replace(/\D/g,'');
-let digits = digitsOf(id);
+let digits = id.endsWith('@lid') ? '' : digitsOf(id);
 const isLid = id.endsWith('@lid');
 const isGroup = id.endsWith('@g.us');
 const fmt = d => {
@@ -174,14 +174,17 @@ function closeSheet(){$('sheet').classList.remove('open')}
 
 function callContact(){
  if(!digits){toast('No hay un número disponible para llamar');return}
- location.href='tel:+'+digits;
+ openSheet('Llamar a '+fmt(digits),[
+  {label:'Llamar por teléfono (llamada normal, no de WhatsApp)',run:()=>{location.href='tel:+'+digits}},
+  {label:'Cancelar'}
+ ]);
 }
 function videoContact(){
- toast('Las videollamadas salientes todavía no están implementadas en el panel.');
+ toast('Las videollamadas de WhatsApp no se pueden iniciar desde el panel.');
 }
 function saveContact(){
  if(!digits){toast('No hay número para guardar');return}
- const display=contact.name || contact.notify || chat.name || fmt(digits);
+ const display=contact.name || contact.notify || chat.pushName || chat.name || fmt(digits);
  const vcard='BEGIN:VCARD\r\nVERSION:3.0\r\nFN:'+display.replace(/[\r\n;]/g,' ')+'\r\nTEL;TYPE=CELL:+ '+digits+'\r\nEND:VCARD';
  const blob=new Blob([vcard],{type:'text/vcard;charset=utf-8'});
  const a=document.createElement('a');
@@ -191,7 +194,7 @@ function saveContact(){
  toast('Contacto preparado para guardar');
 }
 function searchChat(){
- location.href='/chat.html?id='+encodeURIComponent(id);
+ location.href='/chat.html?id='+encodeURIComponent(id)+'&search=1';
 }
 function openChat(){
  location.href='/chat.html?id='+encodeURIComponent(id);
@@ -216,8 +219,8 @@ function renderMedia(){
   return '<img class="thumb" src="'+url+'" loading="lazy" alt="Multimedia">';
  }).join('');
 }
-function row(icon,title,sub='',action='',extra=''){
- return '<button class="row" type="button" onclick="'+action+'"><span class="ri">'+icon+'</span><span class="rt">'+title+(sub?'<span class="rs">'+sub+'</span>':'')+'</span>'+extra+'</button>';
+function row(icon,title,sub='',action='',extra='',cls=''){
+ return '<button class="row'+(cls?' '+cls:'')+'" type="button" onclick="'+action+'"><span class="ri">'+icon+'</span><span class="rt">'+title+(sub?'<span class="rs">'+sub+'</span>':'')+'</span>'+extra+'</button>';
 }
 const icons={
  folder:'<svg viewBox="0 0 24 24"><path d="M3 6h7l2 2h9v11H3z"/><path d="M3 9h18"/></svg>',
@@ -250,7 +253,7 @@ async function load(){
    const pn=await api('/api/pn/'+encodeURIComponent(id)).catch(()=>({pn:''}));
    if(pn.pn) digits=digitsOf(pn.pn);
   }
-  const fallback=String(chat.name||'').trim();
+  const fallback=String(chat.pushName ?? chat.name ?? '').trim();
   const savedName=contact.saved ? contact.name : '';
   const unsavedName=contact.notify || fallback;
   $('name').textContent=isGroup?(fallback||'Grupo'):(savedName||fmt(digits)||fallback||'Contacto');
@@ -290,19 +293,15 @@ function render(){
  html+=row(icons.clock,'Mensajes temporales',ephMap[eph]||'Desactivados','ephSheet()');
  html+=row(icons.shield,'Restringir chat','Restringe y oculta este chat en este dispositivo.','toggleRestrict()','<span class="sw '+(s.restricted?'on':'')+'"></span>');
  html+=row(icons.shield,'Chat limitado',s.limited?'Activado':'Desactivado','toggleLimited()','<span class="sw '+(s.limited?'on':'')+'"></span>');
- html+=row(icons.file,'Transcripciones','Español','unavailable("Las transcripciones todavía no están implementadas.")');
- html+=row(icons.group,'Traducir mensajes',s.translate?'Activado':'Desactivado','toggleTranslate()','<span class="sw '+(s.translate?'on':'')+'"></span>');
 
- html+='<div class="section">No hay grupos en común</div><div id="commonGroups"></div>';
+ html+='<div class="section">Grupos en común</div><div id="commonGroups"></div>';
  html+=row(icons.group,'Crear grupo con '+name,'','createGroup()');
- html+=row(icons.group,'Añadir a grupos','Crear un grupo nuevo con este contacto','createGroup()');
  html+=row(icons.folder,'Añadir a la lista',s.lists?.join(', ')||'','listsSheet()');
  html+=row(icons.note,note?'Editar notas':'Añadir notas',note?'Nota guardada en este dispositivo':'','editNote()');
  html+='<div style="height:8px;background:var(--panel)"></div>';
  html+=row(icons.file,'Exportar chat','Guardar una copia de los mensajes','exportChat()');
  html+=row(icons.block,'Vaciar chat','','clearChat()','',);
- html+=row(icons.block,'Bloquear a '+(number||name),'','blockContact()', 'danger');
- html+=row(icons.shield,'Reportar a '+(number||name),'','reportContact()','danger');
+ html+=row(icons.block,'Bloquear a '+(number||name),'','blockContact()','','danger');
 
  $('app').innerHTML=html;
  if(note) $('app').insertAdjacentHTML('beforeend','<div id="noteText">'+esc(note)+'</div>');

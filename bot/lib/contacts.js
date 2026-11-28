@@ -42,11 +42,31 @@ function absorb(c) {
 
 export function getContacts() { return [...store.values()] }
 
+const named = () => { let n = 0; for (const c of store.values()) if (c.name) n++; return n }
+
+// Baileys solo entrega la agenda completa al vincular el dispositivo; después solo envía cambios.
+// Si en el archivo casi no hay nombres, se olvida la versión guardada de la agenda y se vuelve a pedir
+// a WhatsApp (una sola vez por arranque). Si algo falla, solo se avisa en consola.
+let asked = false
+async function askAgenda(conn) {
+  if (asked) return
+  asked = true
+  if (typeof conn.resyncAppState !== 'function') { console.log('⚠️ Esta versión de Baileys no permite pedir la agenda de nuevo'); return }
+  try {
+    await conn.authState?.keys?.set?.({ 'app-state-sync-version': { critical_unblock_low: null } })
+    await conn.resyncAppState(['critical_unblock_low'], true)
+    console.log('📒 Agenda pedida a WhatsApp: ' + named() + ' contactos con nombre')
+  } catch (e) { console.log('⚠️ No se pudo pedir la agenda a WhatsApp: ' + (e?.message || e)) }
+}
+
 export function attachContacts(conn) {
   try {
     conn.ev.on('contacts.upsert', list => (list || []).forEach(absorb))
     conn.ev.on('contacts.update', list => (list || []).forEach(absorb))
     conn.ev.on('messaging-history.set', ({ contacts }) => (contacts || []).forEach(absorb))
     conn.ev.on('lid-mapping.update', m => { if (m?.lid && m?.pn) absorb({ id: m.pn, lid: m.lid }) })
+    conn.ev.on('connection.update', ({ connection }) => {
+      if (connection === 'open' && named() < 5) setTimeout(() => askAgenda(conn), 15000)
+    })
   } catch {}
 }

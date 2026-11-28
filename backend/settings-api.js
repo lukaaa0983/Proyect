@@ -2,6 +2,9 @@
 // Todo lo que hace WhatsApp pasa por Baileys (conn.*); aquí no se simula nada.
 import fs from "fs"
 import path from "path"
+import * as db from "./db.js"
+import { getContacts } from "../bot/lib/contacts.js"
+import { registerNameRoutes } from "./names-api.js"
 
 // clave del panel -> { método de Baileys, valores que Baileys acepta }
 export const PRIVACY = {
@@ -30,6 +33,9 @@ async function dirStats(dir) {
 }
 
 export function registerSettingsRoutes(app, { getConn, mediaDir, dataDir, rootDir }) {
+  // Nombres de chats (guardado → nombre, no guardado → número). Se registra aquí para ir antes que /chats de server.js.
+  registerNameRoutes(app, { db, getContacts, getConn })
+
   // ── Privacidad: leer ──
   app.get("/api/privacy", async (req, res) => {
     try {

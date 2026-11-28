@@ -181,3 +181,9 @@ export function transaction(fn) {
   db.exec("BEGIN")
   try { fn(); db.exec("COMMIT") } catch (e) { db.exec("ROLLBACK"); throw e }
 }
+
+// Elimina un chat completo (mensajes + fila del chat). Vaciar sigue siendo clearChat().
+export function deleteChat(chatId) {
+  db.prepare("DELETE FROM messages WHERE chat_id = ?").run(chatId)
+  db.prepare("DELETE FROM chats WHERE id = ?").run(chatId)
+}
