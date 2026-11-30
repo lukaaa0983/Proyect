@@ -6,6 +6,7 @@ import fs from "fs"
 import { fileURLToPath } from "url"
 import path from "path"
 import * as db from "./db.js"
+import { registerNovedades } from "./novedades.js"
 import { registerChatActions } from "./chat-actions.js"
 import { getContacts } from "../bot/lib/contacts.js"
 import { registerActivity } from "./activity.js"
@@ -56,6 +57,7 @@ app.use("/media", express.static(db.MEDIA_DIR))
 registerActivity(app, { io, getBot: () => botModule, db })
 registerCallRoutes(app, { io })
 registerChatActions(app, { io, db })
+registerNovedades(app, { io, db, getBot: () => botModule })
 
 // ========================
 // 🤖 IMPORTAR BOT
