@@ -44,3 +44,6 @@ node_modules/
 node_modules/
 bot/contactos.json
 bot/grupos-estado.json
+backend/data/estados.json
+backend/data/estados-privacidad.json
+backend/data/canales.json
