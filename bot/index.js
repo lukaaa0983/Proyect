@@ -121,6 +121,19 @@ function sendToPanel(data) {
     return post('/message', data);
 }
 
+function extractMentionJids(content) {
+    const jids = [];
+    for (const value of Object.values(content || {})) {
+        const list = value?.contextInfo?.mentionedJid;
+        if (Array.isArray(list)) {
+            for (const jid of list) {
+                if (typeof jid === 'string' && jid && !jids.includes(jid)) jids.push(jid);
+            }
+        }
+    }
+    return jids;
+}
+
 // ========================
 // 🔁 ECOS DE LO QUE ENVÍA EL PANEL
 // ========================
@@ -549,7 +562,8 @@ async function processMessage(conn, message) {
             replyTo: extractReply(conn, msgContent, chatId),
             mediaUrl, fileName, pushName: chatName,
             senderId, senderName, isGroup, fromMe,
-            isViewOnce, waMessageKey: message.key
+            isViewOnce, waMessageKey: message.key,
+            mentionedJid: extractMentionJids(msgContent)
         });
 
     } catch (e) {
