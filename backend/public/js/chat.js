@@ -1573,24 +1573,45 @@ function waGroupRuns() {
 }
 
 function waMention(root, byDigits) {
-  const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT)
+  const pattern = /(^|[^\p{L}\p{N}_@])@([\p{L}\p{N}][\p{L}\p{N}_-]*(?:\.[\p{L}\p{N}_-]+)*)/gu
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT)
   const nodes = []
-  while (w.nextNode()) nodes.push(w.currentNode)
-  nodes.forEach(n => {
-    if (!/@\d{6,}/.test(n.nodeValue) || (n.parentNode.closest && n.parentNode.closest('a'))) return
-    const f = document.createDocumentFragment()
-    n.nodeValue.split(/(@\d{6,})/).forEach((part, i) => {
-      if (i % 2) {
-        const d = part.slice(1)
-        const p = byDigits[d]
-        const label = p ? (p.name || fmtPhone(digitsOf(p.phone))) : fmtPhone((window.__pnmap && window.__pnmap[d]) || d)
-        const s = document.createElement('span')
-        s.className = 'mention'
-        s.textContent = '@' + label
-        f.appendChild(s)
-      } else f.appendChild(document.createTextNode(part))
+  while (walker.nextNode()) nodes.push(walker.currentNode)
+
+  nodes.forEach(node => {
+    const text = node.nodeValue
+    if (!text.includes('@') || (node.parentNode.closest && node.parentNode.closest('a'))) return
+
+    const matches = [...text.matchAll(pattern)]
+    if (!matches.length) return
+
+    const fragment = document.createDocumentFragment()
+    let last = 0
+
+    matches.forEach(match => {
+      const start = match.index + match[1].length
+      const token = match[2]
+      const end = start + 1 + token.length
+
+      fragment.appendChild(document.createTextNode(text.slice(last, start)))
+
+      let label = token
+      if (/^\d{6,}$/.test(token)) {
+        const participant = byDigits[token]
+        label = participant
+          ? (participant.name || fmtPhone(digitsOf(participant.phone)) || token)
+          : (fmtPhone((window.__pnmap && window.__pnmap[token]) || token) || token)
+      }
+
+      const mention = document.createElement('span')
+      mention.className = 'mention'
+      mention.textContent = '@' + label
+      fragment.appendChild(mention)
+      last = end
     })
-    n.parentNode.replaceChild(f, n)
+
+    fragment.appendChild(document.createTextNode(text.slice(last)))
+    node.parentNode.replaceChild(fragment, node)
   })
 }
 
