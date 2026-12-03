@@ -1233,6 +1233,12 @@ function starSelected() {
 const __openMenu = window.openMsgMenu
 window.openMsgMenu = m => { if (isSelecting()) toggleSel(m); else __openMenu(m) }
 messagesEl.addEventListener('click', e => {
+  const mention = e.target.closest && e.target.closest('.mention[data-mention-jid]')
+  if (mention && chatId.endsWith('@g.us')) {
+    e.preventDefault(); e.stopPropagation(); e.stopImmediatePropagation()
+    openMentionProfile(mention.dataset.mentionJid)
+    return
+  }
   if (!isSelecting()) return
   const b = e.target.closest && e.target.closest('.bubble')
   if (!b || !b._m) return
@@ -1267,6 +1273,15 @@ function sheetX(title, rows) {
   })
   ov.appendChild(box)
   document.body.appendChild(ov)
+}
+async function openMentionProfile(jid) {
+  const g = await groupOnce()
+  const p = g && g.participants.find(x => String(x.id || '') === jid || String(x.phone || '') === jid)
+  const pn = p && p.phone && !String(p.phone).endsWith('@lid') ? digitsOf(p.phone) : ''
+  const target = pn ? pn + '@s.whatsapp.net' : (p ? p.id : jid)
+  const name = p && p.name || ''
+  const r = await (await fetch('/api/resolve?jid=' + encodeURIComponent(target) + '&name=' + encodeURIComponent(name))).json()
+  location.href = '/contact.html?id=' + encodeURIComponent(r.id || target)
 }
 async function openMemberMenu(m) {
   const g = await groupOnce()
@@ -1572,44 +1587,84 @@ function waGroupRuns() {
   })
 }
 
-function waMention(root, byDigits) {
-  const pattern = /(^|[^\p{L}\p{N}_@])@([\p{L}\p{N}][\p{L}\p{N}_-]*(?:\.[\p{L}\p{N}_-]+)*)/gu
+function waMention(root, byDigits, msg) {
   const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT)
   const nodes = []
   while (walker.nextNode()) nodes.push(walker.currentNode)
+
+  const targets = (Array.isArray(msg.mentionedJid) ? msg.mentionedJid : []).map(jid => {
+    const participant = Object.values(byDigits).find(p =>
+      String(p.id || '') === jid || String(p.phone || '') === jid
+    )
+    const labels = new Set()
+    if (participant?.name) labels.add('@' + participant.name)
+    const jd = digitsOf(jid)
+    if (jd) labels.add('@' + jd)
+    const pd = digitsOf(participant?.phone)
+    if (pd) labels.add('@' + pd)
+    return { jid, participant, labels: [...labels] }
+  })
 
   nodes.forEach(node => {
     const text = node.nodeValue
     if (!text.includes('@') || (node.parentNode.closest && node.parentNode.closest('a'))) return
 
-    const matches = [...text.matchAll(pattern)]
+    const matches = []
+    targets.forEach(target => target.labels.forEach(label => {
+      let from = 0
+      const lower = text.toLowerCase(), needle = label.toLowerCase()
+      while (from < text.length) {
+        const at = lower.indexOf(needle, from)
+        if (at < 0) break
+        const before = at === 0 ? '' : text[at - 1]
+        const after = text[at + needle.length] || ''
+        if ((!before || !/[\p{L}\p{N}_@]/u.test(before)) &&
+            (!after || !/[\p{L}\p{N}_]/u.test(after))) {
+          matches.push({ start: at, end: at + needle.length, jid: target.jid, participant: target.participant })
+        }
+        from = at + needle.length
+      }
+    }))
+
+    const fallback = /(^|[^\p{L}\p{N}_@])@([\p{L}\p{N}][\p{L}\p{N}_-]*(?:\.[\p{L}\p{N}_-]+)*)/gu
+    for (const match of text.matchAll(fallback)) {
+      const start = match.index + match[1].length
+      const end = start + 1 + match[2].length
+      if (!matches.some(x => start < x.end && end > x.start)) {
+        matches.push({ start, end, token: match[2] })
+      }
+    }
     if (!matches.length) return
+
+    matches.sort((a, b) => a.start - b.start || b.end - a.end)
+    const accepted = []
+    matches.forEach(m => {
+      if (!accepted.some(x => m.start < x.end && m.end > x.start)) accepted.push(m)
+    })
 
     const fragment = document.createDocumentFragment()
     let last = 0
-
-    matches.forEach(match => {
-      const start = match.index + match[1].length
-      const token = match[2]
-      const end = start + 1 + token.length
-
-      fragment.appendChild(document.createTextNode(text.slice(last, start)))
-
-      let label = token
-      if (/^\d{6,}$/.test(token)) {
-        const participant = byDigits[token]
+    accepted.forEach(match => {
+      fragment.appendChild(document.createTextNode(text.slice(last, match.start)))
+      let label = match.token || text.slice(match.start + 1, match.end)
+      if (match.participant?.name) label = match.participant.name
+      else if (/^\d{6,}$/.test(label)) {
+        const participant = byDigits[label]
         label = participant
-          ? (participant.name || fmtPhone(digitsOf(participant.phone)) || token)
-          : (fmtPhone((window.__pnmap && window.__pnmap[token]) || token) || token)
+          ? (participant.name || fmtPhone(digitsOf(participant.phone)) || label)
+          : (fmtPhone((window.__pnmap && window.__pnmap[label]) || label) || label)
       }
-
       const mention = document.createElement('span')
       mention.className = 'mention'
       mention.textContent = '@' + label
+      if (match.jid) {
+        mention.dataset.mentionJid = match.jid
+        mention.style.cursor = 'pointer'
+        mention.title = 'Ver perfil'
+      }
       fragment.appendChild(mention)
-      last = end
+      last = match.end
     })
-
     fragment.appendChild(document.createTextNode(text.slice(last)))
     node.parentNode.replaceChild(fragment, node)
   })
@@ -1633,7 +1688,7 @@ async function waDecorate() {
       if (p && p.admin) { const t = document.createElement('span'); t.className = 'adm-tag'; t.textContent = p.admin === 'superadmin' ? 'Creador' : 'Admin'; meta.appendChild(t) }
     }
     const body = el.querySelector('.msg-body')
-    if (body && !body.dataset.mn) { body.dataset.mn = '1'; waMention(body, byDigits) }
+    if (body && !body.dataset.mn) { body.dataset.mn = '1'; waMention(body, byDigits, m) }
   })
 }
 

@@ -97,6 +97,7 @@ io.on("connection", (socket) => {
       senderName: senderName || "Panel",
       senderId: "panel", fromMe: true,
       replyTo: replyTo || null,
+      mentionedJid: Array.isArray(data.mentions) ? data.mentions.filter(j => typeof j === "string").slice(0, 50) : [],
       timestamp: Date.now()
     }
 
@@ -210,6 +211,7 @@ app.post("/message", (req, res) => {
     revoked:      false,
     replyTo:      buildReply(rawReply, from),
     waMessageKey: waMessageKey || null,
+    mentionedJid: Array.isArray(req.body.mentionedJid) ? req.body.mentionedJid.filter(j => typeof j === "string").slice(0, 50) : [],
     timestamp:    (Number(req.body.timestamp) > 0 ? Number(req.body.timestamp) : Date.now())
   }
 
