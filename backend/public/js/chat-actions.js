@@ -359,40 +359,80 @@
 
   // ───────── Info. del mensaje ─────────
   // Reúne SOLO lo que WhatsApp entregó (m.receipts, m.status). Lo que falta se indica; no se inventa.
+  var ist = d.createElement('style')
+  ist.id = 'pg-info-css'
+  ist.textContent =
+    '#pgInfo .card{margin:10px 12px 0;background:#111b21;border-radius:14px;padding:4px 0}' +
+    '#pgInfo .sec{padding:16px 20px 6px;color:#e9edef;font-size:16px;font-weight:500;display:flex;justify-content:space-between;align-items:center;gap:10px}' +
+    '#pgInfo .sec .ic{display:flex;align-items:center;gap:12px}#pgInfo .sec .cn{color:#8696a0;font-size:14px;font-weight:400}' +
+    '#pgInfo .tk{display:flex;color:#8696a0}#pgInfo .tk.rd{color:#53bdeb}#pgInfo .tk .pg-ic svg{width:22px;height:22px}' +
+    '#pgInfo .rw .av{background-size:cover;background-position:center}' +
+    '#pgInfo .rw .nm .t2{font-size:13px;color:#8696a0;margin-top:1px}' +
+    '#pgInfo .rw .tm.ap{font-style:italic}#pgInfo .rw.na{padding-left:54px}' +
+    '#pgInfo .empty{padding:10px 20px;color:#8696a0;font-size:14.5px}'
+  d.head.appendChild(ist)
+  ICON.t1 = '<path d="m5 12.5 4.5 4.5L19 7.5"/>'
+  ICON.t2 = '<path d="M2.5 12.8l4.2 4.2L15 8.8"/><path d="M9 16.8l1.4 1.4L20 8.6"/>'
+  ICON.mic = '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3"/>'
+
+  var joinsCache = {}, joinsBusy = false
+  function getJoins() {
+    var c = joinsCache[chatId]
+    if (c && Date.now() - c.t < 30000) return c.v || {}
+    if (!joinsBusy) {
+      joinsBusy = true
+      fetch('/api/receipts/joins/' + encodeURIComponent(chatId)).then(function (r) { return r.json() }).then(function (j) {
+        joinsBusy = false; joinsCache[chatId] = { t: Date.now(), v: j && j.joins || {} }; redrawInfo()
+      }).catch(function () { joinsBusy = false; joinsCache[chatId] = { t: Date.now(), v: null } })
+    }
+    return c && c.v || {}
+  }
+  function redrawInfo() {
+    var cur = $('pgInfo')
+    if (!cur || !openInfo._m) return
+    var old = cur.children[1], top = old ? old.scrollTop : 0
+    var nb = infoBody(openInfo._m, openInfo._g)
+    cur.replaceChild(nb, old)
+    nb.scrollTop = top
+  }
+
+  // Clasifica a los participantes del grupo con los recibos reales. Devuelve null si falta información para decidirlo.
   function buildInfo(m, group) {
     var rc = m.receipts || {}
-    var out = { fromMe: !!m.fromMe, group: isGroup, read: [], delivered: [], played: [], none: [], total: 0, hasReceipts: Object.keys(rc).length > 0, sent: m.timestamp, dm: null }
+    var out = { fromMe: !!m.fromMe, group: isGroup, read: [], delivered: [], played: [], pending: [], total: 0, hasReceipts: Object.keys(rc).length > 0, dm: null, approx: false }
     if (!m.fromMe) return out
-    var cmp = function (a, b) {
-      var x = typeof a.t === 'number' ? a.t : -1, y = typeof b.t === 'number' ? b.t : -1
-      return y - x
-    }
     if (!isGroup) {
-      var r = rc[chatId] || rc[Object.keys(rc)[0]] || {}
-      var s = m.status
-      out.dm = {
-        read: r.read !== undefined ? r.read : (s >= 4 ? true : null),
-        delivered: r.delivered !== undefined ? r.delivered : (s >= 3 ? true : null),
-        played: r.played !== undefined ? r.played : (s >= 5 ? true : null)
+      var r = rc[chatId] || rc[Object.keys(rc)[0]] || {}, s = m.status
+      var pick = function (real, seen, byStatus) {
+        if (typeof real === 'number') return { t: real }
+        if (real === true) { if (typeof seen === 'number') { out.approx = true; return { t: seen, approx: true } } return { t: true } }
+        return byStatus ? { t: true } : null
       }
+      out.dm = { read: pick(r.read, r.readSeen, s >= 4), delivered: pick(r.delivered, r.deliveredSeen, s >= 3), played: pick(r.played, r.playedSeen, s >= 5) }
       return out
     }
+    var joins = getJoins()
     var parts = group && group.participants ? group.participants.filter(function (p) { return !p.isMe }) : null
     var byDigit = {}
     Object.keys(rc).forEach(function (k) { var dg = digits(k); if (dg) byDigit[dg] = rc[k] })
     var used = {}
-    var classify = function (item, r) {
-      if (r && r.read) { item.t = r.read; out.read.push(item) } else if (r && r.delivered) { item.t = r.delivered; out.delivered.push(item) } else out.none.push(item)
-      if (r && r.played) out.played.push({ name: item.name, phone: item.phone, t: r.played })
+    var add2 = function (item, r) {
+      out.total++
+      if (r && r.read) { item.t = r.read; out.read.push(item) } else if (r && r.delivered) { item.t = r.delivered; out.delivered.push(item) } else out.pending.push(item)
+      if (r && r.played) out.played.push({ name: item.name, phone: item.phone, jid: item.jid, t: r.played })
     }
     if (parts) parts.forEach(function (p) {
-      var ds = [digits(p.id), digits(p.phone)].filter(Boolean), r = null
-      for (var i = 0; i < ds.length && !r; i++) if (byDigit[ds[i]]) { r = byDigit[ds[i]]; used[ds[i]] = true }
-      classify({ name: p.name || phoneFmt(digits(p.phone)) || 'Participante', phone: digits(p.phone) }, r)
+      var ds = [digits(p.id), digits(p.phone)].filter(Boolean), r = null, i
+      for (i = 0; i < ds.length; i++) if (byDigit[ds[i]]) { r = byDigit[ds[i]]; used[ds[i]] = true; break }
+      // Quien entró al grupo DESPUÉS de enviar el mensaje no es «pendiente» (ni cuenta en el total), salvo que haya enviado recibo.
+      var joined = 0; ds.forEach(function (x) { if (joins[x] && joins[x] > joined) joined = joins[x] })
+      if (!r && joined && joined > (m.timestamp || 0)) return
+      add2({ name: p.name || phoneFmt(digits(p.phone)) || 'Participante', phone: digits(p.phone), jid: p.id || (p.phone ? digits(p.phone) + '@s.whatsapp.net' : '') }, r)
     })
-    Object.keys(byDigit).forEach(function (dg) { if (!used[dg]) classify({ name: phoneFmt(dg), phone: dg }, byDigit[dg]) })
-    out.total = (parts ? parts.length : 0) + Object.keys(byDigit).filter(function (dg) { return !used[dg] }).length
+    Object.keys(byDigit).forEach(function (dg) { if (!used[dg]) add2({ name: phoneFmt(dg), phone: dg, jid: dg + '@s.whatsapp.net' }, byDigit[dg]) })
+    var cmp = function (a, b) { return (typeof b.t === 'number' ? b.t : -1) - (typeof a.t === 'number' ? a.t : -1) }
     out.read.sort(cmp); out.delivered.sort(cmp); out.played.sort(cmp)
+    out.pendingKnown = !!parts
     return out
   }
   window.PGMsgInfo = { buildInfo: buildInfo }
@@ -401,50 +441,73 @@
     var t = { image: 'Foto', video: 'Video', audio: 'Audio', sticker: 'Sticker', document: 'Documento' }[m.type]
     return m.content || (t ? t : '(sin texto)')
   }
-
-  function avatarRow(name, sub, time, read) {
-    return h('div', { class: 'rw' },
-      h('div', { class: 'av' }, svg('person')),
-      h('div', { class: 'nm' }, h('div', { text: name }), sub ? h('div', { class: 'sb', text: sub }) : null),
-      time ? h('div', { class: 'tm', text: time }) : null)
+  function loadPfp(el, jid) {
+    if (!jid) return
+    var cache = {}; try { cache = JSON.parse(localStorage.getItem('pfpCache') || '{}') } catch (e) {}
+    var set = function (u) { if (!u) return; var im = new Image(); im.onload = function () { el.innerHTML = ''; el.style.backgroundImage = 'url("' + u + '")' }; im.src = u }
+    var c = cache[jid]
+    if (c && c.url) set(c.url)
+    if (c && Date.now() - c.t < 6 * 3600e3) return
+    fetch('/api/pfp/' + encodeURIComponent(jid)).then(function (r) { return r.json() }).then(function (r) {
+      cache[jid] = { url: r.url || '', t: Date.now() }; try { localStorage.setItem('pfpCache', JSON.stringify(cache)) } catch (e) {}
+      set(r.url)
+    }).catch(function () {})
   }
-  function section(icon, title, count, read) {
-    return h('div', { class: 'sec' }, h('div', { class: 'ic' }, h('span', { class: read ? 'rd' : '' }, svg(icon)), h('span', { text: title })), count != null ? h('span', { text: String(count) }) : null)
+  function avatarRow(name, sub, time, jid, approx) {
+    var av = null
+    if (jid) { av = h('div', { class: 'av' }, svg('person')); loadPfp(av, jid) }
+    return h('div', { class: 'rw' + (jid ? '' : ' na') }, av,
+      h('div', { class: 'nm' }, h('div', { text: name }), sub ? h('div', { class: 't2', text: sub }) : null),
+      time ? h('div', { class: 'tm' + (approx ? ' ap' : ''), text: time }) : null)
+  }
+  function section(icon, title, count, blue) {
+    return h('div', { class: 'sec' }, h('div', { class: 'ic' }, h('span', { class: 'tk' + (blue ? ' rd' : '') }, svg(icon)), h('span', { text: title })), count != null ? h('span', { class: 'cn', text: String(count) }) : null)
   }
   function timeOf(t) { return typeof t === 'number' ? when(t) : '' }
+  function statusText(m) { return m.status === 0 ? 'No se pudo enviar' : m.status === 1 ? 'Enviando…' : 'Enviado' }
 
   function infoBody(m, g) {
     var inf = buildInfo(m, g)
     var body = h('div', { class: 'bd' })
-    var prev = h('div', { class: 'pv' }, h('div', { class: 'ib' + (m.fromMe ? '' : ' rc') }, h('div', { text: typeLabel(m) }), h('div', { class: 'mt', text: hhmm(m.timestamp) })))
-    add(body, prev)
+    add(body, h('div', { class: 'pv' }, h('div', { class: 'ib' + (m.fromMe ? '' : ' rc') }, h('div', { text: typeLabel(m) }), h('div', { class: 'mt', text: hhmm(m.timestamp) }))))
     var notes = []
     if (!m.fromMe) {
-      add(body, section('ticks', 'Recibido', null, false))
-      add(body, avatarRow(when(m.timestamp), 'Los recibos de lectura solo existen para tus mensajes enviados', ''))
-    } else if (!isGroup) {
-      var s = inf.dm
-      var line = function (title, v, read) {
-        return avatarRow(title, v === null ? 'Pendiente' : (typeof v === 'number' ? when(v) : 'Sin hora: WhatsApp no la informa en chats individuales'), '')
-      }
-      add(body, section('ticks', 'Leído', null, true)); add(body, line('Leído', s.read))
-      add(body, section('ticks', 'Entregado', null, false)); add(body, line('Entregado', s.delivered))
-      if (s.played !== null) { add(body, section('ticks', 'Reproducido', null, true)); add(body, line('Reproducido', s.played)) }
-      add(body, section('ticks', 'Enviado', null, false)); add(body, avatarRow(when(m.timestamp), '', ''))
+      add(body, section('t1', 'Recibido', null, false))
+      add(body, avatarRow(when(m.timestamp), 'WhatsApp solo entrega recibos de tus mensajes enviados', '', null))
     } else {
-      var rows = function (arr, sub) { return arr.map(function (it) { return avatarRow(it.name, sub ? sub(it) : '', timeOf(it.t)) }) }
-      if (inf.hasReceipts || inf.total) {
-        add(body, section('ticks', 'Leído por', inf.read.length + ' de ' + inf.total, true))
-        add(body, inf.read.length ? rows(inf.read) : avatarRow('Nadie todavía', '', ''))
-        if (inf.played.length) { add(body, section('ticks', 'Reproducido por', inf.played.length, true)); add(body, rows(inf.played)) }
-        add(body, section('ticks', 'Entregado a (aún sin leer)', inf.delivered.length, false))
-        add(body, inf.delivered.length ? rows(inf.delivered) : avatarRow('Nadie', '', ''))
-        add(body, section('ticks', 'Sin recibo', inf.none.length, false))
-        add(body, inf.none.length ? rows(inf.none, function () { return 'WhatsApp no envió recibo' }) : avatarRow('Nadie', '', ''))
+      add(body, section(m.status === 0 ? 'back' : 't1', 'Enviado', null, false))
+      add(body, avatarRow(when(m.timestamp), statusText(m), '', null))
+      if (!isGroup) {
+        var s = inf.dm
+        var one = function (icon, title, v, blue, wait) {
+          add(body, section(icon, title, null, blue))
+          add(body, avatarRow(v ? (typeof v.t === 'number' ? (v.approx ? '≈ ' : '') + when(v.t) : 'Hora no informada por WhatsApp') : wait, '', ''))
+        }
+        one('t2', 'Leído', s.read, true, 'Todavía no leído')
+        one('t2', 'Entregado', s.delivered, false, 'Todavía no entregado')
+        if (s.played) one('mic', 'Reproducido', s.played, true)
+        else if (m.type === 'audio') one('mic', 'Reproducido', null, true, 'Todavía no reproducido')
+        if (inf.approx) notes.push('«≈» indica la hora en que el panel recibió el aviso: en chats individuales WhatsApp no informa la hora exacta del recibo.')
+      } else {
+        var age = Date.now() - (m.timestamp || 0)
+        var rows = function (arr, sub) { return arr.map(function (it) { return avatarRow(it.name, sub ? sub(it) : '', timeOf(it.t), it.jid) }) }
+        if (!inf.hasReceipts) {
+          add(body, h('div', { class: 'note', text: age < 120000 ? 'Esperando recibos de WhatsApp…' : 'Información no disponible: WhatsApp no envió recibos de este mensaje al panel. Ocurre con mensajes anteriores a esta función, enviados desde el teléfono o con el panel apagado.' }))
+        } else {
+          var tot = inf.pendingKnown ? ' de ' + inf.total : ''
+          add(body, section('t2', 'Leído por', inf.read.length + tot, true))
+          add(body, inf.read.length ? rows(inf.read) : h('div', { class: 'empty', text: 'Nadie todavía' }))
+          if (inf.played.length) { add(body, section('mic', 'Reproducido por', inf.played.length + tot, true)); add(body, rows(inf.played)) }
+          add(body, section('t2', 'Entregado a', inf.delivered.length + tot, false))
+          add(body, inf.delivered.length ? rows(inf.delivered) : h('div', { class: 'empty', text: 'Nadie más por ahora' }))
+          if (inf.pendingKnown) {
+            add(body, section('t1', 'Pendientes', inf.pending.length + tot, false))
+            add(body, inf.pending.length ? rows(inf.pending, function () { return 'Sin recibo de WhatsApp' }) : h('div', { class: 'empty', text: 'Nadie' }))
+          } else notes.push('No se pudo leer la lista de participantes del grupo: no es posible saber quién está pendiente, solo se muestran quienes enviaron recibo.')
+          notes.push('Quienes desactivaron la confirmación de lectura aparecen en «Entregado a» aunque hayan visto el mensaje.')
+          notes.push('Las personas que entraron al grupo después de enviar el mensaje no cuentan como pendientes (solo se conoce su ingreso si el bot estaba conectado).')
+        }
       }
-      if (!inf.hasReceipts) notes.push('WhatsApp no ha enviado recibos de este mensaje al panel. Pasa con mensajes enviados antes de activar esta función, enviados desde el teléfono o mientras el panel estaba apagado.')
-      notes.push('«Sin recibo» no significa que no lo hayan visto: quienes desactivaron la confirmación de lectura no envían recibo de lectura.')
-      if (!g) notes.push('No se pudo leer la lista de participantes del grupo; solo se muestran los números que enviaron recibo.')
     }
     notes.forEach(function (t) { add(body, h('div', { class: 'note', text: t })) })
     return body
@@ -477,9 +540,7 @@
   socket.on('message_updated', function (p) {
     if (!infoOpen || !openInfo._m || !p || p.chatId !== chatId || !p.msg || keyOf(p.msg) !== keyOf(openInfo._m)) return
     Object.assign(openInfo._m, p.msg)
-    var cur = $('pgInfo'); if (!cur) return
-    var nb = infoBody(openInfo._m, openInfo._g)
-    cur.replaceChild ? cur.replaceChild(nb, cur.children[1]) : (cur.children[1] = nb)
+    redrawInfo()
   })
   window.msgInfo = openInfo
 })()

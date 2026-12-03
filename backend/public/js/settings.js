@@ -300,6 +300,7 @@
         item('cuenta', 'account', 'Cuenta', 'Número, estado de conexión y sesión'),
         item('privacidad', 'lock', 'Privacidad', 'Última vez, foto de perfil, bloqueados'),
         item('listas', 'lists', 'Listas', 'Administrar listas de chats'),
+        row({ icon: 'user', title: 'Agenda de contactos', sub: 'Importar los nombres de tu agenda del teléfono', onclick: function () { location.href = '/agenda.html' } }),
         item('chats', 'chats', 'Chats', 'Fondo de pantalla, tamaño de letra, Enter'),
         item('apariencia', 'palette', 'Apariencia', 'Tema, fondo y tamaño de texto'),
         item('notificaciones', 'bell', 'Notificaciones', 'Mensajes y sonido'),

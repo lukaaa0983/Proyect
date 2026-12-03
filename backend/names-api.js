@@ -5,6 +5,9 @@
 //   3) sin número resoluble (LID sin resolver) → el nombre público (pushName). Nunca se inventa nada.
 // Los grupos y el resto de chats no se tocan. Lo guardado en la base de datos no cambia.
 
+import { registerAgendaImport } from "./agenda-import.js"
+import { importAgenda } from "../bot/lib/contacts.js"
+
 export const digitsOf = j => String(j || "").split("@")[0].split(":")[0].replace(/\D/g, "")
 
 export function fmtPhone(d) {
@@ -24,6 +27,9 @@ export function findSaved(contacts, id, digits) {
 const isPrivate = id => /@(s\.whatsapp\.net|lid)$/.test(String(id || ""))
 
 export function registerNameRoutes(app, { db, getContacts, getConn }) {
+  // Importación de la agenda del teléfono (selector de contactos / .vcf)
+  registerAgendaImport(app, { getConn, getContacts, importAgenda })
+
   const pnCache = new Map()   // id@lid -> { d: dígitos|"", t }
   async function pnOf(id) {
     if (id.endsWith("@s.whatsapp.net")) return digitsOf(id)

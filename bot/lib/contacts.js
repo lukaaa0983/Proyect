@@ -42,6 +42,15 @@ function absorb(c) {
 
 export function getContacts() { return [...store.values()] }
 
+// Agenda personal importada desde el teléfono (selector de contactos o archivo .vcf): [{ pn: '59892771455', name }]
+export function importAgenda(entries) {
+  let n = 0
+  for (const e of entries || []) {
+    if (e && e.name && /^\d{8,15}$/.test(String(e.pn))) { absorb({ id: e.pn + '@s.whatsapp.net', name: String(e.name) }); n++ }
+  }
+  return n
+}
+
 const named = () => { let n = 0; for (const c of store.values()) if (c.name) n++; return n }
 
 // Baileys solo entrega la agenda completa al vincular el dispositivo; después solo envía cambios.
@@ -65,6 +74,12 @@ export function attachContacts(conn) {
     conn.ev.on('contacts.update', list => (list || []).forEach(absorb))
     conn.ev.on('messaging-history.set', ({ contacts }) => (contacts || []).forEach(absorb))
     conn.ev.on('lid-mapping.update', m => { if (m?.lid && m?.pn) absorb({ id: m.pn, lid: m.lid }) })
+    // Baileys entrega el teléfono real en key.participantAlt cuando el remitente viene como LID
+    const pair = (...js) => { const l = js.find(j => isLid(j)), p = js.find(j => isPn(j)); if (l && p) absorb({ id: p, lid: l }) }
+    conn.ev.on('messages.upsert', ({ messages }) => { for (const m of messages || []) { const k = m?.key || {}; pair(k.participant, k.participantAlt); pair(k.remoteJid, k.remoteJidAlt) } })
+    const grp = list => { for (const g of Array.isArray(list) ? list : []) for (const p of g?.participants || []) if (p && typeof p === 'object') pair(p.id, p.lid, p.phoneNumber) }
+    conn.ev.on('groups.upsert', grp)
+    conn.ev.on('groups.update', grp)
     conn.ev.on('connection.update', ({ connection }) => {
       if (connection === 'open' && named() < 5) setTimeout(() => askAgenda(conn), 15000)
     })

@@ -187,3 +187,8 @@ export function deleteChat(chatId) {
   db.prepare("DELETE FROM messages WHERE chat_id = ?").run(chatId)
   db.prepare("DELETE FROM chats WHERE id = ?").run(chatId)
 }
+
+// Ingresos a grupos vistos por el bot: permite no marcar como «pendiente» a quien entró DESPUÉS de enviar un mensaje.
+db.exec("CREATE TABLE IF NOT EXISTS group_joins (chat_id TEXT NOT NULL, user TEXT NOT NULL, ts INTEGER NOT NULL, PRIMARY KEY (chat_id, user))")
+export function recordJoin(chatId, user, ts) { db.prepare("INSERT OR REPLACE INTO group_joins (chat_id, user, ts) VALUES (?, ?, ?)").run(chatId, user, ts) }
+export function joinsOf(chatId) { const o = {}; for (const r of db.prepare("SELECT user, ts FROM group_joins WHERE chat_id = ?").all(chatId)) o[r.user] = r.ts; return o }
