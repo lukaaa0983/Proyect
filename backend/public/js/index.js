@@ -644,12 +644,21 @@ renderChats = function () {
   __rc()
   const c = document.getElementById('chatList')
   const row = [...c.children].find(x => !x.classList.contains('chat-item') && /Archivados/.test(x.textContent || ''))
-  if (row && !row.dataset.wa) {
-    row.dataset.wa = '1'
-    const n = (row.textContent.match(/(\d+)\s*chat/) || [])[1] || ''
-    row.style.cssText = 'padding:12px 16px;display:flex;align-items:center;gap:22px;cursor:pointer;background:transparent'
-    row.innerHTML = '<div style="width:52px;text-align:center;font-size:22px;color:#8696a0">🗃</div><div style="flex:1;color:#e9edef;font-size:17px">Archivados</div><div style="color:#00a884;font-size:14px;padding-right:4px">' + n + '</div>'
-  }
+  if (!row) return
+
+  // WhatsApp: contar chats archivados que tienen mensajes sin leer.
+  const unreadChats = Object.keys(allChats).filter(id => {
+    const state = getState(id)
+    return state.archived && Number(state.unread || 0) > 0
+  }).length
+
+  row.style.cssText = 'padding:12px 16px;display:flex;align-items:center;gap:22px;cursor:pointer;background:transparent'
+
+  const badge = unreadChats
+    ? '<div style="color:#00a884;font-size:14px;padding-right:4px">' + (unreadChats > 99 ? '99+' : unreadChats) + '</div>'
+    : ''
+
+  row.innerHTML = '<div style="width:52px;text-align:center;font-size:22px;color:#8696a0">🗃</div><div style="flex:1;color:#e9edef;font-size:17px">Archivados</div>' + badge
 }
 
 // ===== Selección de chats estilo WhatsApp y pantalla de nuevo chat =====
