@@ -1170,6 +1170,12 @@ async function fixNumbers() {
       if (!pn) { try { pn = (await (await fetch('/api/pn/' + d + '@lid')).json()).pn || '' } catch (e) {} }
       window.__pnmap[d] = pn
     }
+    if (!pn && el.classList.contains('msg-meta-number')) {
+      // Sin teléfono conocido: un identificador interno (@lid) no es un número, así que no se muestra
+      const bb = el.closest('.msg-wrap') && el.closest('.msg-wrap').querySelector('.bubble')
+      const sid = bb && bb._m && bb._m.senderId
+      if (!sid || /@lid$/.test(sid)) { el.remove(); continue }
+    }
     el.textContent = fmtPhone(pn || d)
   }
 }

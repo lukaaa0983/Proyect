@@ -6,6 +6,8 @@ import fs from "fs"
 import { fileURLToPath } from "url"
 import path from "path"
 import * as db from "./db.js"
+import { registerLidResolve } from "./lid-resolve.js"
+import { registerReceipts, registerReceiptsRoutes } from "./receipts-api.js"
 import { registerNovedades } from "./novedades.js"
 import { registerChatActions } from "./chat-actions.js"
 import { getContacts } from "../bot/lib/contacts.js"
@@ -58,6 +60,9 @@ registerActivity(app, { io, getBot: () => botModule, db })
 registerCallRoutes(app, { io })
 registerChatActions(app, { io, db })
 registerNovedades(app, { io, db, getBot: () => botModule })
+registerReceipts({ db, getConn: () => botModule?.getConn?.(), io })
+registerReceiptsRoutes(app, { db })
+registerLidResolve(app, { getConn: () => botModule?.getConn?.(), getContacts: () => botModule?.getContacts?.() || [] })
 
 // ========================
 // 🤖 IMPORTAR BOT

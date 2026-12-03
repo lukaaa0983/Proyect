@@ -17,7 +17,7 @@ export function mergeReceipt(msg, user, r) {
   const cur = (msg.receipts && msg.receipts[user]) || {}
   const next = { ...cur }
   let changed = false
-  for (const k of ["delivered", "read", "played"]) {
+  for (const k of ["delivered", "read", "played", "deliveredSeen", "readSeen", "playedSeen"]) {
     const v = r[k]
     if (v === undefined || v === null) continue
     const old = next[k]
@@ -29,6 +29,10 @@ export function mergeReceipt(msg, user, r) {
   return changed
 }
 
+const recent = []
+const note = (ev, info) => { recent.push({ t: Date.now(), ev, ...info }); if (recent.length > 40) recent.shift() }
+export const receiptsDebug = () => recent.slice()
+
 export function attachReceipts(conn, { db, io }) {
   const apply = (chatId, msgId, user, r) => {
     if (!chatId || !msgId) return
@@ -37,11 +41,23 @@ export function attachReceipts(conn, { db, io }) {
     if (m && did) io?.to?.(chatId)?.emit?.("message_updated", { chatId, msg: m })
   }
 
+  // Cambios de integrantes: se guarda cuándo entró cada persona (solo lo que el bot vio mientras estaba conectado).
+  conn.ev.on("group-participants.update", u => {
+    try {
+      if (!u || u.action !== "add" || !u.id || typeof db.recordJoin !== "function") return
+      for (const p of u.participants || []) {
+        const ids = typeof p === "string" ? [p] : [p?.id, p?.phoneNumber, p?.lid]
+        for (const j of ids) { const d = String(j || "").split("@")[0].split(":")[0].replace(/\D/g, ""); if (d) db.recordJoin(u.id, d, Date.now()) }
+      }
+    } catch {}
+  })
+
   // Grupos (y estados): un recibo por participante, con su hora.
   conn.ev.on("message-receipt.update", list => {
     for (const u of list || []) {
       const k = u?.key, rc = u?.receipt
       if (!k || !rc || k.fromMe === false) continue
+      note("message-receipt.update", { fields: Object.keys(rc), key: { fromMe: k.fromMe, remoteJid: k.remoteJid } })
       apply(k.remoteJid, k.id, rc.userJid, { delivered: toMs(rc.receiptTimestamp), read: toMs(rc.readTimestamp), played: toMs(rc.playedTimestamp) })
     }
   })
@@ -57,6 +73,8 @@ export function attachReceipts(conn, { db, io }) {
       if (st === 3) r.delivered = ts ?? true
       else if (st === 4) r.read = ts ?? true
       else if (st >= 5) r.played = ts ?? true
+      if (ts === undefined) { const now = Date.now(); if (st === 3) r.deliveredSeen = now; else if (st === 4) r.readSeen = now; else if (st >= 5) r.playedSeen = now }
+      note("messages.update", { status: st, hasTs: ts !== undefined, key: { fromMe: k.fromMe, remoteJid: k.remoteJid } })
       apply(k.remoteJid, k.id, k.remoteJid, r)
     }
   })
@@ -74,7 +92,15 @@ export function registerReceipts({ db, getConn, io = globalThis.io }) {
     }
   }
   tick()
-  const t = setInterval(tick, 2000)
+  const t = setInterval(tick, 250)
   if (t.unref) t.unref()
   return tick
+}
+
+// Rutas de apoyo para la pantalla Info.: ingresos a grupos y diagnóstico.
+export function registerReceiptsRoutes(app, { db }) {
+  app.get("/api/receipts/joins/:chatId", (req, res) => {
+    try { res.json({ ok: true, joins: typeof db.joinsOf === "function" ? db.joinsOf(req.params.chatId) : {} }) } catch { res.json({ ok: false, joins: {} }) }
+  })
+  app.get("/api/receipts/debug", (req, res) => res.json({ ok: true, recent: receiptsDebug() }))
 }
