@@ -138,40 +138,8 @@ html #bottomNav{background:#0b1014 !important;border-top-color:#161c20 !importan
   document.querySelectorAll('#bottomNav .nav-item').forEach((e, i) => e.classList.toggle('active', i === idx))
 })()
 </script>
-  <script>
-;(function () {
-  function badge(i, n) {
-    const it = document.querySelectorAll('#bottomNav .nav-item')[i]
-    if (!it) return
-    const ic = it.firstElementChild
-    let b = ic.querySelector('.nbadge')
-    if (!n) { if (b) b.remove(); return }
-    if (!b) {
-      b = document.createElement('span')
-      b.className = 'nbadge'
-      b.style.cssText = 'position:absolute;top:-4px;right:2px;background:#00a884;color:#0b141a;border-radius:9px;font-size:11px;font-weight:700;padding:1px 6px;min-width:18px;text-align:center'
-      ic.style.position = 'relative'
-      ic.appendChild(b)
-    }
-    b.textContent = n > 99 ? '99+' : n
-  }
-  async function tick() {
-    try {
-      const cs = JSON.parse(localStorage.getItem('chatState') || '{}')
-      badge(0, Object.values(cs).reduce((a, s) => a + (s.unread || 0), 0))
-    } catch (e) {}
-    try {
-      const onCalls = location.pathname.startsWith('/calls')
-      const seen = +localStorage.getItem('callsSeen') || 0
-      if (onCalls) localStorage.setItem('callsSeen', Date.now())
-      const calls = await (await fetch('/calls')).json()
-      badge(3, onCalls ? 0 : calls.filter(c => (c.status === 'timeout' || c.status === 'reject') && (c.date || 0) > seen).length)
-    } catch (e) {}
-  }
-  tick()
-  setInterval(tick, 5000)
-})()
-</script>
+
   <script id="wa-nav2-js">(function(){var p=location.pathname,i=p.indexOf('/status')===0?1:p.indexOf('/communit')===0?2:p.indexOf('/calls')===0?3:0;document.querySelectorAll('#bottomNav .nav-item').forEach(function(e,k){e.classList.toggle('active',k===i)})})()</script>
+  <script src="/js/nav-badges.js"></script>
 </body>
 </html>
