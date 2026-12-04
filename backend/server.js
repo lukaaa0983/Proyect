@@ -10,6 +10,7 @@ import { registerLidResolve } from "./lid-resolve.js"
 import { registerReceipts, registerReceiptsRoutes } from "./receipts-api.js"
 import { registerNovedades } from "./novedades.js"
 import { registerChatActions } from "./chat-actions.js"
+import { registerPhotoRoutes } from "./photos.js"
 import { getContacts } from "../bot/lib/contacts.js"
 import { registerActivity } from "./activity.js"
 import { registerCallRoutes } from "./calls.js"
@@ -59,6 +60,7 @@ app.use("/media", express.static(db.MEDIA_DIR))
 registerActivity(app, { io, getBot: () => botModule, db })
 registerCallRoutes(app, { io })
 registerChatActions(app, { io, db })
+registerPhotoRoutes(app, { io, db, getBot: () => botModule })
 registerNovedades(app, { io, db, getBot: () => botModule })
 registerReceipts({ db, getConn: () => botModule?.getConn?.(), io })
 registerReceiptsRoutes(app, { db })
