@@ -119,14 +119,20 @@ const UI = {
     }
 
     if (msg.type === 'image' && msg.mediaUrl) {
+      const frame = document.createElement('div')
+      frame.className = 'msg-media-frame'
+
       const img = document.createElement('img')
       img.className = 'msg-img'
       img.src = msg.mediaUrl
       img.loading = 'lazy'
       img.onclick = () => onLightbox(msg)
-      wrap.appendChild(img)
+      frame.appendChild(img)
+      wrap.appendChild(frame)
+
       if (msg.content) {
         const cap = document.createElement('div')
+        cap.className = 'msg-caption'
         cap.style.marginTop = '6px'
         cap.textContent = msg.content
         wrap.appendChild(cap)
@@ -140,13 +146,17 @@ const UI = {
     }
 
     if (msg.type === 'video' && msg.mediaUrl) {
+      const frame = document.createElement('div')
+      frame.className = 'msg-media-frame'
+
       const vid = document.createElement('video')
       vid.className = 'msg-video'
       vid.src = msg.mediaUrl.startsWith('/media/') ? msg.mediaUrl + '#t=0.001' : msg.mediaUrl
       vid.controls = true
       vid.preload = 'metadata'
       vid.playsInline = true
-      wrap.appendChild(vid)
+      frame.appendChild(vid)
+      wrap.appendChild(frame)
       return wrap
     }
 
