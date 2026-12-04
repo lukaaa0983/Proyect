@@ -416,6 +416,13 @@
     var byDigit = {}
     Object.keys(rc).forEach(function (k) { var dg = digits(k); if (dg) byDigit[dg] = rc[k] })
     var used = {}
+    var ownDigits = {}
+    if (group && group.participants) group.participants.forEach(function (p) {
+      if (p.isMe) [p.id, p.phone].forEach(function (v) {
+        var dg = digits(v)
+        if (dg) ownDigits[dg] = true
+      })
+    })
     var add2 = function (item, r) {
       out.total++
       if (r && r.read) { item.t = r.read; out.read.push(item) } else if (r && r.delivered) { item.t = r.delivered; out.delivered.push(item) } else out.pending.push(item)
@@ -429,7 +436,7 @@
       if (!r && joined && joined > (m.timestamp || 0)) return
       add2({ name: p.name || phoneFmt(digits(p.phone)) || 'Participante', phone: digits(p.phone), jid: p.id || (p.phone ? digits(p.phone) + '@s.whatsapp.net' : '') }, r)
     })
-    Object.keys(byDigit).forEach(function (dg) { if (!used[dg]) add2({ name: phoneFmt(dg), phone: dg, jid: dg + '@s.whatsapp.net' }, byDigit[dg]) })
+    Object.keys(byDigit).forEach(function (dg) { if (!used[dg] && !ownDigits[dg]) add2({ name: phoneFmt(dg), phone: dg, jid: dg + '@s.whatsapp.net' }, byDigit[dg]) })
     var cmp = function (a, b) { return (typeof b.t === 'number' ? b.t : -1) - (typeof a.t === 'number' ? a.t : -1) }
     out.read.sort(cmp); out.delivered.sort(cmp); out.played.sort(cmp)
     out.pendingKnown = !!parts
