@@ -111,19 +111,65 @@ function buildItem(chatId, data) {
   loadPfp(chatId, avatarEl)
   div._cid = chatId
 
-  // Info
+  // Info: construir con nodos seguros
   const info = document.createElement('div')
   info.className = 'chat-info'
-  info.innerHTML = `
-    <div class="chat-row1">
-      <div class="chat-name">${name}${state.favorite ? ' ⭐' : ''}${state.muted ? ' 🔕' : ''}</div>
-      <div class="chat-time ${unread > 0 ? 'gold' : ''}">${time}</div>
-    </div>
-    <div class="chat-row2">
-      <div class="chat-preview">${draft ? '<span style="color:#00a884">Borrador:</span> ' + draft.replace(/</g, '&lt;') : tick + lastText}</div>
-      ${unread > 0 ? `<div class="badge"${state.muted ? ' style="background:var(--surface3);color:var(--text-dim)"' : ''}>${unread > 99 ? '99+' : unread}</div>` : (state.pinned ? '<div style="font-size:13px;opacity:.7">📌</div>' : '')}
-    </div>
-  `
+
+  const row1 = document.createElement('div')
+  row1.className = 'chat-row1'
+
+  const chatName = document.createElement('div')
+  chatName.className = 'chat-name'
+  chatName.textContent = name + (state.favorite ? ' ⭐' : '') + (state.muted ? ' 🔕' : '')
+
+  const chatTime = document.createElement('div')
+  chatTime.className = 'chat-time' + (unread > 0 ? ' gold' : '')
+  chatTime.textContent = time
+
+  row1.append(chatName, chatTime)
+
+  const row2 = document.createElement('div')
+  row2.className = 'chat-row2'
+
+  const preview = document.createElement('div')
+  preview.className = 'chat-preview'
+
+  if (draft) {
+    const draftLabel = document.createElement('span')
+    draftLabel.style.color = '#00a884'
+    draftLabel.textContent = 'Borrador: '
+    preview.append(draftLabel, document.createTextNode(draft))
+  } else {
+    if (tick) {
+      const tickEl = document.createElement('span')
+      tickEl.style.color = last.status >= 4 ? '#53bdeb' : ''
+      tickEl.textContent = last.status != null && last.status <= 2 ? '✓ ' : '✓✓ '
+      preview.appendChild(tickEl)
+    }
+    preview.appendChild(document.createTextNode(lastText))
+  }
+
+  row2.appendChild(preview)
+
+  if (unread > 0) {
+    const badge = document.createElement('div')
+    badge.className = 'badge'
+    badge.textContent = unread > 99 ? '99+' : String(unread)
+
+    if (state.muted) {
+      badge.style.background = 'var(--surface3)'
+      badge.style.color = 'var(--text-dim)'
+    }
+
+    row2.appendChild(badge)
+  } else if (state.pinned) {
+    const pin = document.createElement('div')
+    pin.style.cssText = 'font-size:13px;opacity:.7'
+    pin.textContent = '📌'
+    row2.appendChild(pin)
+  }
+
+  info.append(row1, row2)
   div.appendChild(info)
 
   div.onclick = () => {

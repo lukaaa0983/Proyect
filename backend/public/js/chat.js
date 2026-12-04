@@ -130,10 +130,15 @@ function renderMessage(msg, animate = false) {
       const t = id && document.querySelector('[data-msg-id="' + id + '"]')
       if (t) { t.scrollIntoView({ behavior: 'smooth', block: 'center' }); t.style.transition = 'background .3s'; t.style.background = 'rgba(201,168,76,.25)'; setTimeout(() => { t.style.background = '' }, 1200) }
     }
-    rq.innerHTML = `
-      <div class="reply-quote-name">${msg.replyTo.senderName || 'Tú'}</div>
-      <div class="reply-quote-text">${msg.replyTo.content || '[Multimedia]'}</div>
-    `
+    const quoteName = document.createElement('div')
+    quoteName.className = 'reply-quote-name'
+    quoteName.textContent = msg.replyTo.senderName || 'Tú'
+
+    const quoteText = document.createElement('div')
+    quoteText.className = 'reply-quote-text'
+    quoteText.textContent = msg.replyTo.content || '[Multimedia]'
+
+    rq.append(quoteName, quoteText)
     bubble.appendChild(rq)
   }
 
