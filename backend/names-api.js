@@ -7,13 +7,19 @@
 
 import { registerAgendaImport } from "./agenda-import.js"
 import { importAgenda } from "../bot/lib/contacts.js"
+import { parsePhoneNumberFromString } from "libphonenumber-js"
 
 export const digitsOf = j => String(j || "").split("@")[0].split(":")[0].replace(/\D/g, "")
 
 export function fmtPhone(d) {
   d = String(d || "").replace(/\D/g, "")
   if (!d) return ""
-  if (d.startsWith("598") && d.length === 11) return "+598 " + d.slice(3, 5) + " " + d.slice(5, 8) + " " + d.slice(8)
+
+  try {
+    const parsed = parsePhoneNumberFromString("+" + d)
+    if (parsed && parsed.isPossible()) return parsed.formatInternational()
+  } catch {}
+
   return "+" + d
 }
 

@@ -215,7 +215,7 @@
         if (isNum && qd.length >= 7 && !contacts.some(c => c.number === qd)) {
           const add = $('div', 'ng-row', '<div class="ng-txt"><div class="ng-nm"></div><div class="ng-sub">Comprobar que tiene WhatsApp</div></div>')
           add.insertBefore($('div', 'ng-av', IC.person), add.firstChild); add.firstChild.style.cssText = 'background:#21c063;color:#0b1014'
-          add.querySelector('.ng-nm').textContent = 'Añadir +' + qd
+          add.querySelector('.ng-nm').textContent = 'Añadir ' + fmt(qd)
           add.onclick = async () => {
             try {
               const r = await (await fetch('/api/check/' + qd)).json()

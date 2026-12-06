@@ -539,7 +539,7 @@ async function newGroup() {
       nm.style.cssText = 'font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap';
 
       const num = document.createElement('div');
-      num.textContent = '+' + p.number;
+      num.textContent = ncFmtNumber(p.number);
       num.style.cssText = 'font-size:12px;color:#8696a0;margin-top:3px';
       info.append(nm, num);
 
@@ -794,9 +794,8 @@ async function newChatByNumber() {
 const NC_AVATAR_COLORS = ['#f44336', '#e67e22', '#8e44ad', '#2980b9', '#16a085', '#c0392b', '#2c3e50', '#d35400', '#7f8c8d', '#27ae60']
 function ncColorFor(id) { let h = 0; for (let i = 0; i < id.length; i++) h = (h * 31 + id.charCodeAt(i)) >>> 0; return NC_AVATAR_COLORS[h % NC_AVATAR_COLORS.length] }
 function ncFmtNumber(n) {
-  if (!n) return n
-  if (n.startsWith('598') && n.length === 11) return '+598 ' + n.slice(3).replace(/^(\d{2})(\d{3})(\d{3})$/, '$1 $2 $3')
-  return '+' + n
+  if (!n) return ''
+  return window.PGPhoneFormat ? window.PGPhoneFormat(n) : '+' + String(n).replace(/\D/g, '')
 }
 const NC_ICONS = {
   group: '<svg viewBox="0 0 24 24" width="24" height="24">' +
@@ -907,7 +906,7 @@ newChat = function () {
         const raw = c.name || ''
         const num = id.split('@')[0]
         const isMe = !!(me && me.number && num === me.number)
-        let name = (raw && !raw.includes('@')) ? raw : ncFmtNumber(num)
+        let name = (raw && !raw.includes('@')) ? raw : ncFmtNumber(id)
         if (isMe) name = (me.name || name) + ' (Tú)'
         return { id, name, num, isMe }
       })

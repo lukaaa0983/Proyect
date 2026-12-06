@@ -18,6 +18,8 @@ a.info{color:#53bdeb;font-weight:600;text-decoration:none}
 #sbox{background:#1f2c34;width:100%;max-height:70vh;overflow-y:auto;border-radius:20px 20px 0 0;padding:12px 0 calc(16px + env(safe-area-inset-bottom))}
 #sbox .srow{padding:13px 22px;font-size:16px}
 </style>
+  <script src="/vendor/libphonenumber-js.min.js"></script>
+  <script src="/js/phone-format.js"></script>
 </head>
 <body>
 <div id="top"><span class="back" onclick="history.length>1?history.back():location.href='/'">←</span><b>Contactos</b></div>
@@ -41,8 +43,7 @@ async function loadBlocked() {
 }
 function fmtNum(n) {
   if (!n) return 'Número desconocido'
-  if (n.startsWith('598') && n.length === 11) return '+598 ' + n.slice(3).replace(/^(\d{2})(\d{3})(\d{3})$/, '$1 $2 $3')
-  return '+' + n
+  return window.PGPhoneFormat ? window.PGPhoneFormat(n) : '+' + n
 }
 function openBlocked() {
   loadBlocked().then(r => {

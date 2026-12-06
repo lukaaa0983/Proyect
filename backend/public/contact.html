@@ -70,6 +70,8 @@ button{font:inherit;color:inherit}
  .act-icon{max-width:60px}
 }
 </style>
+  <script src="/vendor/libphonenumber-js.min.js"></script>
+  <script src="/js/phone-format.js"></script>
 </head>
 <body>
 <header id="top">
@@ -123,12 +125,7 @@ const digitsOf = j => String(j || '').split('@')[0].split(':')[0].replace(/\D/g,
 let digits = id.endsWith('@lid') ? '' : digitsOf(id);
 const isLid = id.endsWith('@lid');
 const isGroup = id.endsWith('@g.us');
-const fmt = d => {
- d = String(d || '').replace(/\D/g,'');
- if (!d) return '';
- if (d.startsWith('598') && d.length === 11) return '+598 ' + d.slice(3,5) + ' ' + d.slice(5,8) + ' ' + d.slice(8);
- return '+' + d;
-};
+const fmt = d => window.PGPhoneFormat ? window.PGPhoneFormat(d) : ('+' + String(d || '').replace(/\D/g,''));
 const esc = v => String(v ?? '').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let chat = {name:'',messages:[]};
 let store = {bytes:0,files:0};
@@ -253,11 +250,17 @@ async function load(){
    const pn=await api('/api/pn/'+encodeURIComponent(id)).catch(()=>({pn:''}));
    if(pn.pn) digits=digitsOf(pn.pn);
   }
-  const fallback=String(chat.pushName ?? chat.name ?? '').trim();
-  const savedName=contact.saved ? contact.name : '';
-  const unsavedName=contact.notify || fallback;
-  $('name').textContent=isGroup?(fallback||'Grupo'):(savedName||fmt(digits)||fallback||'Contacto');
-  $('num').textContent=isGroup?'Grupo de WhatsApp':savedName?fmt(digits):(unsavedName?'~ '+unsavedName:'');
+  const validDisplayName = value => {
+   const s=String(value||'').trim();
+   if(!s || /@(s\.whatsapp\.net|c\.us|lid|g\.us|broadcast|newsletter)$/i.test(s)) return '';
+   if(/^(desconocido|unknown|undefined|null)$/i.test(s)) return '';
+   return s;
+  };
+  const fallback=validDisplayName(chat.pushName) || validDisplayName(chat.name);
+  const savedName=validDisplayName(contact.name);
+  const displayName=savedName || validDisplayName(contact.notify) || fallback;
+  $('name').textContent=isGroup?(fallback||'Grupo'):(displayName||fmt(digits)||'Contacto');
+  $('num').textContent=isGroup?'Grupo de WhatsApp':displayName?fmt(digits):'';
   document.title=$('name').textContent+' · Info. del contacto';
   if(p.url) $('av').innerHTML='<img src="'+esc(p.url)+'" alt="Foto de perfil">';
   render();

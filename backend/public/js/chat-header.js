@@ -12,10 +12,7 @@
   // Misma regla de formato que names-api.js (servidor) y contact.html, para que se vea igual en todo el panel
   var digits = function (j) { return String(j || '').split('@')[0].split(':')[0].replace(/\D/g, '') }
   var fmt = function (d) {
-    d = String(d || '').replace(/\D/g, '')
-    if (!d) return ''
-    if (d.indexOf('598') === 0 && d.length === 11) return '+598 ' + d.slice(3, 5) + ' ' + d.slice(5, 8) + ' ' + d.slice(8)
-    return '+' + d
+    return window.PGPhoneFormat ? window.PGPhoneFormat(d) : (String(d || '').replace(/\D/g, '') ? '+' + String(d).replace(/\D/g, '') : '')
   }
   var nameEl = $('chatName'), stEl = $('chatStatus'), av = $('avatar')
   if (!nameEl || !stEl || !av) return

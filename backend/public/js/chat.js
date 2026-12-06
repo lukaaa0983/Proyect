@@ -55,7 +55,7 @@ function formatNumber(senderId) {
     .replace('@g.us', '')
     .trim()
   // Solo mostrar si son puro números (no LID que tiene letras/guiones)
-  if (/^\d{7,15}$/.test(clean)) return '+' + clean
+  if (/^\d{7,15}$/.test(clean)) return window.PGPhoneFormat ? window.PGPhoneFormat(senderId) : '+' + clean
   return ''
 }
 
@@ -1016,7 +1016,7 @@ function msgInfo(m) {
     const hits = members.filter(p => (p.name || '').toLowerCase().includes(q) || String(p.phone).includes(q)).slice(0, 8)
     bar.innerHTML = ''
     hits.forEach(p => {
-      const nm = p.name || ('+' + String(p.phone).split('@')[0].split(':')[0])
+      const nm = p.name || fmtPhone(p.phone) || ''
       const d = document.createElement('div')
       d.textContent = nm
       d.style.cssText = 'padding:12px 18px;cursor:pointer;color:#e9edef'
@@ -1147,9 +1147,9 @@ document.addEventListener('click', e => {
 
 // ===== Números legibles, selección múltiple =====
 function fmtPhone(d) {
-  d = String(d || '').replace(/\D/g, '')
-  if (d.startsWith('598') && d.length === 11) return '+598 ' + d.slice(3).replace(/^(\d{2})(\d{3})(\d{3})$/, '$1 $2 $3')
-  return d ? '+' + d : ''
+  if (window.PGPhoneFormat) return window.PGPhoneFormat(d)
+  const digits = String(d || '').replace(/\D/g, '')
+  return digits ? '+' + digits : ''
 }
 let __memP = null
 function membersOnce() {

@@ -28,6 +28,8 @@
 #sbox{background:var(--surface);width:100%;border-radius:20px 20px 0 0;padding:12px 0 calc(16px + env(safe-area-inset-bottom))}#sbox .row{padding:16px 20px}
 #toast{position:fixed;bottom:90px;left:50%;transform:translateX(-50%);background:var(--surface3);padding:10px 18px;border-radius:20px;display:none;z-index:60;font-size:14px}
 </style>
+  <script src="/vendor/libphonenumber-js.min.js"></script>
+  <script src="/js/phone-format.js"></script>
 </head>
 <body>
 <div id="top" onclick="history.back()">←</div>
@@ -41,9 +43,9 @@
 const id = new URLSearchParams(location.search).get('id')
 let g = null, reqs = [], tab = +(new URLSearchParams(location.search).get('tab')) || (id.endsWith('@g.us') ? 0 : 1), mf = 'img', filt = '', msgs = []
 const $ = s => document.getElementById(s)
-const num = j => '+' + String(j || '').split('@')[0].split(':')[0]
+const num = j => window.PGPhoneFormat ? window.PGPhoneFormat(j) : '+' + String(j || '').split('@')[0].split(':')[0]
 const esc = s => { const d = document.createElement('div'); d.textContent = s; return d.innerHTML }
-const pname = p => p.isMe ? 'Tú' : (p.name || num(p.phone))
+const pname = p => p.isMe ? 'Tú' : (p.name || num(p.phone) || 'Número no disponible')
 function toast(t) { const e = $('toast'); e.textContent = t; e.style.display = 'block'; setTimeout(() => e.style.display = 'none', 2200) }
 async function act(type, extra = {}) {
   const r = await (await fetch('/group/' + encodeURIComponent(id) + '/action', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ type, ...extra }) })).json()
@@ -90,8 +92,37 @@ function tabMembers() {
 }
 function list() {
   const f = filt.toLowerCase()
-  const ps = g.participants.map((p, i) => ({ p, i })).filter(({ p }) => !f || (pname(p) + p.phone).toLowerCase().includes(f)).sort((a, b) => (b.p.isMe - a.p.isMe) || (!!b.p.admin - !!a.p.admin))
-  $('plist').innerHTML = ps.map(({ p, i }) => `<div class="row" onclick="member(${i})"><div class="ic">👤</div><div class="grow">${esc(pname(p))}${!p.isMe && p.name ? '<div class="dim">' + esc(num(p.phone)) + '</div>' : ''}</div>${p.admin ? '<span class="tag">' + (p.admin === 'superadmin' ? 'Creador' : 'Admin. del grupo') + '</span>' : ''}</div>`).join('')
+  const ps = g.participants.map((p, i) => ({ p, i })).filter(({ p }) => !f || (pname(p) + (p.phone || '')).toLowerCase().includes(f)).sort((a, b) => (b.p.isMe - a.p.isMe) || (!!b.p.admin - !!a.p.admin))
+  $('plist').innerHTML = ps.map(({ p, i }) => `<div class="row" onclick="member(${i})"><div class="ic">👤</div><div class="grow">${esc(pname(p))}${!p.isMe && p.name && num(p.phone) ? '<div class="dim">' + esc(num(p.phone)) + '</div>' : ''}</div>${p.admin ? '<span class="tag">' + (p.admin === 'superadmin' ? 'Creador' : 'Admin. del grupo') + '</span>' : ''}</div>`).join('')
+
+  Array.from($('plist').children).forEach((row, index) => {
+    const p = ps[index]?.p
+    const avatar = row.querySelector('.ic')
+    if (!p || !avatar || p.isMe) return
+
+    const jid = p.phone && !String(p.phone).endsWith('@lid') ? p.phone : p.id
+    if (!jid) return
+
+    const img = new Image()
+    img.alt = ''
+    img.loading = 'lazy'
+    img.style.cssText = 'width:100%;height:100%;object-fit:cover;border-radius:50%'
+    img.onload = () => {
+      avatar.textContent = ''
+      avatar.appendChild(img)
+    }
+    fetch('/api/pfp/' + encodeURIComponent(jid))
+      .then(r => r.json())
+      .then(data => {
+        if (!data.url || !avatar.isConnected) return
+        img.onload = () => {
+          avatar.textContent = ''
+          avatar.appendChild(img)
+        }
+        img.src = data.url
+      })
+      .catch(() => {})
+  })
 }
 
 function tabMedia() {

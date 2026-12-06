@@ -324,9 +324,28 @@ app.get("/api/group/:id", async (req, res) => {
     const g = await conn.groupMetadata(req.params.id)
     const n = j => String(j || "").split(":")[0].split("@")[0]
     const names = {}
-    for (const m of db.getChat(req.params.id, 2000).messages) if (m.senderId && m.senderName && !m.fromMe) names[n(m.senderId)] = m.senderName
+    for (const m of db.getChat(req.params.id, 2000).messages) {
+      if (m.senderId && m.senderName && !m.fromMe) names[n(m.senderId)] = m.senderName
+    }
+
+    const contacts = getContacts() || []
+    const aliasesOf = p => [p.id, p.phoneNumber, p.lid].map(n).filter(Boolean)
+    const contactOf = p => {
+      const ids = new Set(aliasesOf(p))
+      return contacts.find(c => [c.pn, c.lid, c.key].some(x => x && ids.has(n(x)))) || null
+    }
     const me = meOf(conn, g)
-    const nameOf = p => names[n(p.phoneNumber || p.id)] || names[n(p.id)] || names[n(p.lid)] || ""
+    const validName = value => {
+      const s = String(value || "").trim()
+      if (!s || /@(s\.whatsapp\.net|c\.us|lid|g\.us|broadcast|newsletter)$/i.test(s)) return ""
+      if (/^(desconocido|unknown|undefined|null)$/i.test(s)) return ""
+      return s
+    }
+    const nameOf = p => {
+      const c = contactOf(p)
+      const historyName = aliasesOf(p).map(x => names[x]).map(validName).find(Boolean)
+      return validName(c?.name) || validName(c?.notify) || validName(c?.verified) || historyName || ""
+    }
     const owner = g.participants.find(p => p.admin === "superadmin")
     res.json({
       ok: true, subject: g.subject, desc: g.desc || "", creation: g.creation, size: g.participants.length,
@@ -397,7 +416,48 @@ app.post("/api/ephemeral", async (req, res) => {
 })
 
 app.get("/api/pfp/:id", async (req, res) => {
-  try { const conn = botModule?.getConn?.(); res.json({ url: await conn.profilePictureUrl(req.params.id, "image") }) } catch { res.json({ url: "" }) }
+  try {
+    const conn = botModule?.getConn?.()
+    if (!conn) return res.json({ url: "" })
+
+    const id = String(req.params.id || "")
+    const clean = x => String(x || "").split("@")[0].split(":")[0].replace(/\D/g, "")
+    const digits = clean(id)
+    const candidates = [id]
+    const add = value => {
+      if (value && !candidates.includes(value)) candidates.push(value)
+    }
+
+    if (id.endsWith("@lid")) {
+      try {
+        add(await conn.signalRepository?.lidMapping?.getPNForLID?.(id))
+      } catch {}
+    } else if (digits && (id.endsWith("@s.whatsapp.net") || /^\d{7,15}$/.test(id))) {
+      const pn = digits + "@s.whatsapp.net"
+      try {
+        add(await conn.signalRepository?.lidMapping?.getLIDForPN?.(pn))
+      } catch {}
+    }
+
+    const contact = (getContacts() || []).find(c =>
+      digits && [c.pn, c.lid, c.key].some(x => clean(x) === digits)
+    )
+    if (contact) {
+      if (contact.pn) add(String(contact.pn).includes("@") ? contact.pn : contact.pn + "@s.whatsapp.net")
+      if (contact.lid) add(contact.lid)
+    }
+
+    for (const jid of candidates) {
+      try {
+        const url = await conn.profilePictureUrl(jid, "image")
+        if (url) return res.json({ url })
+      } catch {}
+    }
+
+    res.json({ url: "" })
+  } catch {
+    res.json({ url: "" })
+  }
 })
 
 app.get("/api/storage/:id", (req, res) => res.json(db.mediaStats(req.params.id)))
@@ -536,9 +596,24 @@ function applyEdit(chatId, id, text) {
 }
 
 async function pnFor(conn, p) {
-  const pn = p.phoneNumber || (String(p.id).endsWith("@s.whatsapp.net") ? p.id : "")
-  if (pn) return pn
-  try { return (await conn.signalRepository?.lidMapping?.getPNForLID?.(p.id)) || p.id } catch { return p.id }
+  const direct = p.phoneNumber || (String(p.id).endsWith("@s.whatsapp.net") ? p.id : "")
+  if (direct) return direct
+
+  try {
+    const mapped = await conn.signalRepository?.lidMapping?.getPNForLID?.(p.id)
+    if (mapped && String(mapped).endsWith("@s.whatsapp.net")) return mapped
+  } catch {}
+
+  const clean = x => String(x || "").split("@")[0].split(":")[0].replace(/\D/g, "")
+  const ids = [p.id, p.lid].map(clean).filter(Boolean)
+  const contact = (getContacts() || []).find(c =>
+    c.pn && ids.some(x => x === clean(c.lid) || x === clean(c.key))
+  )
+  if (contact?.pn && /^\d{7,15}$/.test(String(contact.pn))) {
+    return String(contact.pn) + "@s.whatsapp.net"
+  }
+
+  return p.id
 }
 
 app.get("/api/contact/:id", (req, res) => {

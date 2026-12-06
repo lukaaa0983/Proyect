@@ -309,6 +309,8 @@ html #sendBtn svg{display:block}
 #cmenu .cm-item.sep { border-top:0; }
 #pgToast { position:fixed; left:50%; bottom:90px; transform:translateX(-50%); background:#2a3942; color:#e9edef; padding:11px 18px; border-radius:20px; z-index:9999; font-size:14px; max-width:88vw; text-align:center; display:none; }
 </style>
+  <script src="/vendor/libphonenumber-js.min.js"></script>
+  <script src="/js/phone-format.js"></script>
 </head>
 <body>
 
@@ -415,7 +417,7 @@ async function openGroupInfo() {
     const m = document.getElementById('gmembers'); m.innerHTML = ''
     g.participants.sort((a, b) => !!b.admin - !!a.admin).forEach(p => {
       const d = document.createElement('div'), n = document.createElement('span')
-      n.textContent = '+' + p.id.split('@')[0].split(':')[0]; d.appendChild(n)
+      n.textContent = window.PGPhoneFormat ? window.PGPhoneFormat(p.id) : '+' + p.id.split('@')[0].split(':')[0]; d.appendChild(n)
       if (p.admin) { const a = document.createElement('span'); a.className = 'adm'; a.textContent = p.admin === 'superadmin' ? 'Creador' : 'Admin'; d.appendChild(a) }
       m.appendChild(d)
     })

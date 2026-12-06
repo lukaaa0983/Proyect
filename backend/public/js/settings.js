@@ -220,11 +220,11 @@
   function chatItems(all) {
     return Object.keys(all || {}).filter(function (id) { return !/@broadcast$/.test(id) }).map(function (id) {
       var c = all[id] || {}
-      var nm = c.name && String(c.name).indexOf('@') < 0 ? String(c.name) : (/@g\.us$/.test(id) ? 'Grupo' : '+' + id.split('@')[0].split(':')[0])
+      var nm = c.name && String(c.name).indexOf('@') < 0 ? String(c.name) : (/@g\.us$/.test(id) ? 'Grupo' : (window.PGPhoneFormat(id) || 'Contacto'))
       return { id: id, name: nm }
     }).sort(function (a, b) { return a.name.localeCompare(b.name) })
   }
-  function nameFor(items, id) { for (var i = 0; i < items.length; i++) if (items[i].id === id) return items[i].name; return '+' + id.split('@')[0] }
+  function nameFor(items, id) { for (var i = 0; i < items.length; i++) if (items[i].id === id) return items[i].name; return window.PGPhoneFormat(id) || 'Contacto' }
   function validListName(name, st, except) {
     name = String(name || '').trim().slice(0, 30)
     if (!name) return { err: 'Escribe un nombre' }
@@ -288,8 +288,8 @@
       avatar.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7z"/></svg>'
       api('/api/me').then(function (r) {
         if (!r.ok) { aboutEl.textContent = 'Bot desconectado: no se puede leer el perfil'; return }
-        nameEl.textContent = r.name || ('+' + r.number)
-        aboutEl.textContent = r.about || ('+' + r.number)
+        nameEl.textContent = r.name || (window.PGPhoneFormat(r.number) || 'Proyecto G')
+        aboutEl.textContent = r.about || (window.PGPhoneFormat(r.number) || '')
         var u = safeUrl(r.url)
         if (u) { avatar.innerHTML = ''; avatar.style.backgroundImage = 'url("' + u + '")' }
       })

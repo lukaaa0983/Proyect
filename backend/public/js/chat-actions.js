@@ -58,10 +58,7 @@
   }
   var digits = function (j) { return String(j || '').split('@')[0].split(':')[0].replace(/\D/g, '') }
   var phoneFmt = function (dd) {
-    dd = String(dd || '').replace(/\D/g, '')
-    if (!dd) return ''
-    if (dd.indexOf('598') === 0 && dd.length === 11) return '+598 ' + dd.slice(3, 5) + ' ' + dd.slice(5, 8) + ' ' + dd.slice(8)
-    return '+' + dd
+    return window.PGPhoneFormat ? window.PGPhoneFormat(dd) : (String(dd || '').replace(/\D/g, '') ? '+' + String(dd).replace(/\D/g, '') : '')
   }
   function hhmm(ts) { return new Date(ts).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) }
   function when(ts) {

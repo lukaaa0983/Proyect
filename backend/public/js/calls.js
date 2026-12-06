@@ -28,7 +28,7 @@
   const PAL = [['#0d3b4f', '#4db8e8'], ['#0f3f38', '#4fd1b5'], ['#133b22', '#3fd07a'], ['#3d2f1c', '#e8b64d'], ['#3a2147', '#c58be8'], ['#4a2326', '#ef8a8a']]
   const hue = k => { let h = 0; for (let i = 0; i < k.length; i++) h = (h * 31 + k.charCodeAt(i)) >>> 0; return PAL[h % PAL.length] }
   const dig = s => String(s || '').split('@')[0].split(':')[0].replace(/\D/g, '')
-  const fmtNum = n => !n ? '' : (n.startsWith('598') && n.length === 11 ? '+598 ' + n.slice(3).replace(/^(\d{2})(\d{3})(\d{3})$/, '$1 $2 $3') : '+' + n)
+  const fmtNum = n => !n ? '' : (window.PGPhoneFormat ? window.PGPhoneFormat(n) : '+' + n)
   const norm = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
   const MES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre']
 
@@ -269,7 +269,7 @@
     const draw = () => {
       const q = norm(inp.value), raw = inp.value.trim(), qd = raw.replace(/\D/g, ''), isNum = /^[+\d][\d\s-]{5,}$/.test(raw)
       lst.innerHTML = ''
-      if (isNum && qd.length >= 7) { const r = $('div', 'wc-pr', '<div class="a" style="background:#21c063;color:#08130c">' + IC.phone + '</div><div class="t"><div class="n"></div><div class="s">Usar este número</div></div>'); r.querySelector('.n').textContent = 'Llamar a +' + qd; r.onclick = () => { pop(); setTimeout(() => cb({ jid: qd + '@s.whatsapp.net', number: qd, name: '' }), 60) }; lst.appendChild(r) }
+      if (isNum && qd.length >= 7) { const r = $('div', 'wc-pr', '<div class="a" style="background:#21c063;color:#08130c">' + IC.phone + '</div><div class="t"><div class="n"></div><div class="s">Usar este número</div></div>'); r.querySelector('.n').textContent = 'Llamar a ' + fmtNum(qd); r.onclick = () => { pop(); setTimeout(() => cb({ jid: qd + '@s.whatsapp.net', number: qd, name: '' }), 60) }; lst.appendChild(r) }
       const f = people.filter(p => !q || norm(p.title).includes(q) || (qd && p.number.includes(qd)))
       f.forEach(p => { const r = $('div', 'wc-pr', '<div class="t"><div class="n"></div><div class="s"></div></div>'); r.insertBefore(avatar(p.id, p.jid, 46), r.firstChild); r.querySelector('.n').textContent = p.title; r.querySelector('.s').textContent = p.number && p.name ? fmtNum(p.number) : ''; r.onclick = () => { pop(); setTimeout(() => cb({ jid: p.jid, number: p.number, name: p.name }), 60) }; lst.appendChild(r) })
       if (!f.length && !(isNum && qd.length >= 7)) { const e = $('div', 'wc-empty'); e.textContent = 'No se encontraron contactos. Escribe un número con código de país.'; lst.appendChild(e) }
@@ -285,7 +285,7 @@
     const dsp = body.querySelector('.dsp'), chk = body.querySelector('.chk'), grid = body.querySelector('.grid')
     let timer = 0
     const upd = () => {
-      dsp.textContent = num ? (num.length >= 11 && num.startsWith('598') ? fmtNum(num) : '+' + num) : 'Escribe un número con código de país'
+      dsp.textContent = num ? fmtNum(num) : 'Escribe un número con código de país'
       dsp.classList.toggle('ph', !num); chk.textContent = ''
       clearTimeout(timer)
       if (num.length >= 8) timer = setTimeout(async () => {
