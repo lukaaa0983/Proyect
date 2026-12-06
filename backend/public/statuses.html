@@ -104,6 +104,173 @@ html #bottomNav{background:#0b1014 !important;border-top-color:#161c20 !importan
     .nv-post{background:#202c33;border-radius:14px;padding:4px;margin:6px 0;max-width:86%;width:fit-content;overflow-wrap:anywhere}.nv-post img,.nv-post video{display:block;width:min(70vw,320px);max-height:420px;object-fit:cover;border-radius:10px}
     .nv-post.st{background:transparent}.nv-post.st img{width:min(46vw,180px);object-fit:contain}.nv-post audio{width:min(70vw,300px)}
     .nv-post .txt{padding:6px 8px 0;white-space:pre-wrap;font-size:16.5px;line-height:1.4}.nv-post .tm{text-align:right;font-size:12px;color:#8d979e;padding:2px 8px 3px}.nv-post .rc{display:flex;gap:10px;padding:2px 8px 6px;font-size:20px}.nv-post .rc span{cursor:pointer}
+
+    /* CANALES PREMIUM UI */
+    .nv-scr{
+      background:#081116;
+    }
+    .nv-sh{
+      min-height:72px;
+      padding:calc(9px + env(safe-area-inset-top)) 10px 9px 7px;
+      gap:9px;
+      background:#111b21;
+      border-bottom:1px solid #26343b;
+      box-shadow:0 2px 12px rgba(0,0,0,.16);
+      z-index:2;
+    }
+    .nv-sh .nv-ib{
+      width:42px;
+      height:46px;
+    }
+    .nv-sh .ava{
+      width:48px;
+      height:48px;
+      border-radius:50%;
+      padding:2px;
+      background:linear-gradient(145deg,#00a884,#075e54);
+      display:flex;
+      align-items:center;
+      justify-content:center;
+      flex-shrink:0;
+    }
+    .nv-sh .ava .nv-av{
+      width:44px!important;
+      height:44px!important;
+      border:2px solid #111b21;
+    }
+    .nv-sh .who{
+      padding-left:2px;
+    }
+    .nv-sh .n{
+      font-size:17px;
+      font-weight:600;
+      letter-spacing:.1px;
+    }
+    .nv-sh .w{
+      font-size:13px;
+      margin-top:3px;
+      color:#aebac1;
+    }
+    .nv-scr .posts{
+      padding:14px 13px calc(28px + env(safe-area-inset-bottom));
+      background:
+        radial-gradient(ellipse at 50% 0%,rgba(18,55,58,.19),transparent 55%),
+        #0b141a;
+      scroll-behavior:smooth;
+    }
+    .nv-day{
+      margin:13px auto 18px;
+      padding:6px 13px;
+      border:1px solid #26343b;
+      border-radius:9px;
+      background:#18252c;
+      color:#c1cbd0;
+      font-size:12px;
+      font-weight:500;
+      box-shadow:0 2px 5px rgba(0,0,0,.12);
+    }
+    .nv-info{
+      margin:2px 0 18px;
+      padding:15px 16px;
+      border:1px solid #24443d;
+      border-radius:16px;
+      background:linear-gradient(135deg,#142c29,#13221f);
+      color:#d2e5dd;
+      font-size:14px;
+      line-height:1.55;
+      box-shadow:0 3px 12px rgba(0,0,0,.12);
+    }
+    .nv-post{
+      display:block;
+      width:100%;
+      max-width:100%;
+      box-sizing:border-box;
+      margin:11px 0 16px;
+      padding:0;
+      overflow:hidden;
+      border:1px solid #293941;
+      border-radius:17px;
+      background:#17252c;
+      box-shadow:0 4px 14px rgba(0,0,0,.19);
+    }
+    .nv-post img,.nv-post video{
+      display:block;
+      width:100%;
+      max-height:460px;
+      object-fit:contain;
+      background:#080d10;
+      border-radius:0;
+    }
+    .nv-post .txt{
+      padding:13px 14px 5px;
+      color:#edf2f4;
+      font-size:16px;
+      line-height:1.5;
+      white-space:pre-wrap;
+      overflow-wrap:anywhere;
+    }
+    .nv-post .tm{
+      padding:5px 14px 11px;
+      color:#91a1a9;
+      font-size:12px;
+      letter-spacing:.1px;
+    }
+    .nv-post .rc{
+      display:flex;
+      gap:8px;
+      padding:5px 12px 12px;
+    }
+    .nv-post .rc span{
+      display:flex;
+      align-items:center;
+      justify-content:center;
+      min-width:38px;
+      height:34px;
+      padding:0 9px;
+      border:1px solid #35464e;
+      border-radius:20px;
+      background:#22343c;
+      font-size:19px;
+      cursor:pointer;
+      transition:background .15s,transform .15s;
+    }
+    .nv-post .rc span:active{
+      background:#31504e;
+      transform:scale(.94);
+    }
+    .nv-post.st{
+      background:transparent;
+      border:0;
+      box-shadow:none;
+    }
+    .nv-post.st img{
+      width:min(65vw,260px);
+      max-height:360px;
+      margin:auto;
+      object-fit:contain;
+      border-radius:14px;
+    }
+    .nv-post audio{
+      display:block;
+      width:calc(100% - 24px);
+      margin:12px;
+    }
+    .nv-scr .posts .nv-empty{
+      margin:28px 5px;
+      padding:20px 17px;
+      border:1px solid #26363e;
+      border-radius:16px;
+      background:#152129;
+      text-align:center;
+      line-height:1.55;
+    }
+    @media(min-width:600px){
+      .nv-scr .posts{
+        padding-left:max(18px,calc((100% - 620px)/2));
+        padding-right:max(18px,calc((100% - 620px)/2));
+      }
+    }
+
     #bottomNav{flex-shrink:0}
   </style>
 </head>

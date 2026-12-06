@@ -24,16 +24,54 @@ export class Handler {
     }
 
     /**
-     * Verifica si un número es owner
+     * Verifica si un número es owner, resolviendo identificadores LID.
      */
-    isOwner(number) {
+    async isOwner(jid, conn, key) {
         if (!this.config) return false;
-        
-        // Soportar tanto 'owner' como 'owners'
-        const ownerList = this.config.owners || this.config.owner || [];
-        const cleanNumber = number.split('@')[0];
-        
-        return ownerList.includes(cleanNumber);
+
+        const configured = this.config.owners || this.config.owner || [];
+        const owners = new Set(
+            (Array.isArray(configured) ? configured : [configured])
+                .map(value => String(value).replace(/\\D/g, ''))
+                .filter(Boolean)
+        );
+
+        if (!owners.size) return false;
+
+        const cleanNumber = value =>
+            String(value || '')
+                .replace(/:\\d+@/, '@')
+                .split('@')[0]
+                .split(':')[0]
+                .replace(/\\D/g, '');
+
+        const remote = String(key?.remoteJid || '');
+        const candidates = [
+            jid,
+            key?.participant,
+            key?.participantAlt
+        ];
+
+        if (remote && !remote.endsWith('@g.us')) {
+            candidates.push(remote, key?.remoteJidAlt);
+        }
+
+        const lidMapping = conn?.signalRepository?.lidMapping;
+
+        for (const candidate of new Set(candidates.filter(Boolean).map(String))) {
+            const normalized = candidate.replace(/:\\d+@/, '@');
+
+            if (owners.has(cleanNumber(normalized))) return true;
+
+            if (normalized.endsWith('@lid')) {
+                try {
+                    const phoneJid = await lidMapping?.getPNForLID?.(normalized);
+                    if (phoneJid && owners.has(cleanNumber(phoneJid))) return true;
+                } catch {}
+            }
+        }
+
+        return false;
     }
 
     /**
@@ -119,8 +157,10 @@ export class Handler {
 
             const isGroup = remoteJid.endsWith('@g.us');
             const sender = m.key.fromMe
-                ? conn.user?.id?.split(':')[0] + '@s.whatsapp.net'
-                : isGroup ? m.key.participant : remoteJid;
+                ? (conn.user?.id || conn.user?.lid)
+                : isGroup
+                    ? (m.key.participant || m.key.participantAlt)
+                    : (remoteJid || m.key.remoteJidAlt);
 
             if (!sender) return;
 
@@ -142,7 +182,7 @@ export class Handler {
             if (!body.startsWith(config.prefix)) return;
 
             // Verificar si es owner
-            if (!this.isOwner(sender)) {
+            if (!await this.isOwner(sender, conn, m.key)) {
                 // Ignorar silenciosamente
                 return;
             }

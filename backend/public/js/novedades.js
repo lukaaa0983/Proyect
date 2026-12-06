@@ -338,29 +338,242 @@
       if (r.ok) { toast('Ahora sigues «' + (r.name || 'el canal') + '»'); reload() } else toast(r.error || 'No se pudo seguir el canal')
     }]], inp); setTimeout(() => inp.focus(), 80)
   }
+  // ---------- canales: chat del canal, información y ajustes (estilo WhatsApp, por rol) ----------
+  const cst = $('style'); cst.id = 'nv-ch-style'
+  const WALL = "url(\"data:image/svg+xml;utf8," + encodeURIComponent("<svg xmlns='http://www.w3.org/2000/svg' width='170' height='170' viewBox='0 0 170 170' fill='none' stroke='#fff' stroke-opacity='.06' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><circle cx='24' cy='26' r='9'/><path d='M86 14l4 9 10 1-7.5 6.5 2.5 9.5-9-5.5-9 5.5 2.5-9.5L72 24l10-1z'/><path d='M134 22c9-7 19 2 12 11s-17 6-19 0'/><rect x='18' y='78' width='24' height='17' rx='4'/><path d='M66 98c6-13 12 13 18 0s12 13 18 0'/><circle cx='134' cy='92' r='6'/><path d='M30 138h16M38 130v16'/><path d='M92 132a10 10 0 1 0 14 9'/><path d='M136 134l10 10m0-10l-10 10'/><path d='M58 52l8 6-8 6'/><circle cx='112' cy='60' r='3'/></svg>") + "\")"
+  cst.textContent = `
+.nvc .nvc-hd{display:flex;align-items:center;gap:6px;padding:calc(8px + env(safe-area-inset-top)) 6px 8px 4px;background:var(--nvbg);border-bottom:1px solid #161b1f;flex-shrink:0}
+.nvc .nvc-hd .who{flex:1;min-width:0;cursor:pointer;padding-left:6px}.nvc .nvc-hd .n{font-size:19.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.nvc .nvc-hd .w{font-size:15px;color:var(--sub);margin-top:1px}
+.nvc .nvc-hd .nv-si{margin-left:4px}
+.nvc .nvc-chat{flex:1;overflow-y:auto;padding:8px 8px 18px;background-color:#0b141a;background-image:${WALL};background-size:170px 170px}
+.nvc .nvc-pill{width:fit-content;max-width:92%;margin:10px auto;padding:7px 14px;border-radius:12px;background:#182229;color:#aebac1;font-size:15px;text-align:center;line-height:1.4}
+.nvc .nvc-note{margin:12px 4px;padding:12px 14px;border-radius:12px;background:#111b21;color:#aebac1;font-size:15.5px;line-height:1.4;text-align:center;cursor:pointer}
+.nvc .nvc-note svg{vertical-align:-4px;margin-right:6px}
+.nvc .nvc-promo{margin:14px 4px;background:#111b21;border-radius:26px;padding:26px 14px 22px;text-align:center}
+.nvc .nvc-promo .pa{position:relative;width:88px;height:88px;margin:0 auto 18px}.nvc .nvc-promo .nv-av{width:88px;height:88px}
+.nvc .nvc-promo .cam{position:absolute;right:-6px;bottom:-4px;width:34px;height:34px;border-radius:50%;background:var(--gr);color:#08130c;border:3px solid #111b21;display:flex;align-items:center;justify-content:center;cursor:pointer;box-sizing:border-box}
+.nvc .nvc-promo h4{margin:0 0 20px;font-size:22px;font-weight:500;line-height:1.3}
+.nvc .nvc-pb{display:flex;align-items:center;justify-content:center;gap:12px;margin:10px 4px 0;padding:16px;border:2px solid #2a363e;border-radius:30px;color:var(--gr);font-size:19px;font-weight:500;cursor:pointer}.nvc .nvc-pb:active{background:#16222a}
+.nvc .nvc-pw{margin:8px 0 2px}
+.nvc .nvc-post{background:#202c33;border-radius:14px;padding:6px 6px 4px;min-width:min(92%,420px);width:fit-content;max-width:100%;overflow-wrap:anywhere;box-sizing:border-box}.nvc .nvc-post.own{background:#005c4b}
+.nvc .nvc-post img,.nvc .nvc-post video{display:block;width:min(100%,360px);max-height:460px;object-fit:cover;border-radius:10px;cursor:pointer}.nvc .nvc-post audio{width:min(70vw,300px)}
+.nvc .nvc-post.stk{background:transparent;min-width:0}.nvc .nvc-post.stk img{width:min(46vw,180px);object-fit:contain;background:transparent}
+.nvc .nvc-post .txt{padding:4px 8px 0;white-space:pre-wrap;font-size:19px;line-height:1.35}.nvc .nvc-post .txt a{color:#53bdeb}
+.nvc .nvc-post .mt{display:flex;justify-content:flex-end;align-items:center;gap:5px;padding:2px 8px 2px;font-size:14px;color:rgba(233,237,239,.62)}.nvc .nvc-post .mt svg{display:block}
+.nvc .nvc-act{display:flex;align-items:center;flex-wrap:wrap;gap:6px;margin:4px 0 0 4px}
+.nvc .nvc-fw{width:40px;height:30px;border-radius:15px;background:#202c33;color:#aebac1;display:flex;align-items:center;justify-content:center;cursor:pointer}
+.nvc .nvc-rc{display:flex;align-items:center;gap:4px;height:30px;padding:0 10px;border-radius:15px;background:#202c33;font-size:15px;cursor:pointer;color:#e9edef}.nvc .nvc-rc.me{background:#0f3d33;outline:1px solid #21c063}
+.nvc .nvc-rc.add{color:#aebac1;padding:0 9px}
+.nvc .nvc-bar{display:flex;align-items:center;gap:8px;padding:8px 8px calc(8px + env(safe-area-inset-bottom));background:#0b141a;flex-shrink:0}
+.nvc .nvc-bar .box{flex:1;min-width:0;background:#202c33;border-radius:26px;padding:0 16px}.nvc .nvc-bar textarea{width:100%;box-sizing:border-box;background:transparent;border:0;outline:0;resize:none;color:#e9edef;font-size:19px;padding:13px 0;max-height:120px;line-height:1.3;caret-color:var(--gr);font-family:inherit}
+.nvc .nvc-bar .sd{width:54px;height:54px;border-radius:50%;border:0;background:var(--gr);color:#08130c;display:flex;align-items:center;justify-content:center;cursor:pointer;flex-shrink:0}
+.nvc .nvc-bar.f{justify-content:space-around;background:#0b141a}.nvc .nvc-bar.f span{display:flex;align-items:center;gap:8px;color:var(--gr);font-size:16px;padding:10px 14px;cursor:pointer}
+.nvc-rp{position:fixed;z-index:2400;display:flex;gap:2px;padding:6px 8px;border-radius:30px;background:#1f2c34;box-shadow:0 6px 24px rgba(0,0,0,.6);font-size:30px;animation:nvPop .12s ease-out}@keyframes nvPop{from{transform:scale(.85);opacity:0}to{transform:none;opacity:1}}
+.nvc-rp span{padding:2px 6px;cursor:pointer}.nvc-eg{display:grid;grid-template-columns:repeat(7,1fr);padding:8px;font-size:30px;text-align:center}.nvc-eg span{padding:8px 0;cursor:pointer}
+.nvi{overflow-y:auto}.nvi .top{display:flex;justify-content:space-between;padding:calc(8px + env(safe-area-inset-top)) 6px 0;position:sticky;top:0;z-index:2;background:linear-gradient(var(--nvbg) 60%,transparent)}
+.nvi .hero{text-align:center;padding:0 12px 18px}.nvi .hero .nv-av{width:190px;height:190px;margin:0 auto;background-color:#6b7c85 !important;color:#e9edef !important}
+.nvi .hero h2{margin:14px 0 2px;font-size:28px;font-weight:600}.nvi .hero .sub{font-size:19px;color:var(--sub)}
+.nvi .acts{display:flex;justify-content:center;gap:16px;margin-top:18px}.nvi .acts div{width:100px;text-align:center;cursor:pointer;font-size:14.5px}.nvi .acts .c{width:100px;height:62px;border-radius:31px;background:#1d2327;margin:0 auto 8px;display:flex;align-items:center;justify-content:center}.nvi .acts div:active .c{filter:brightness(1.4)}
+.nvi .blk{border-top:8px solid #0e1519;padding:16px 22px}.nvi .blk .d{font-size:19px;white-space:pre-wrap;overflow-wrap:anywhere}.nvi .blk .m{font-size:17px;color:var(--sub);margin-top:6px}
+.nvi .st h5{margin:0 0 14px;font-size:16.5px;font-weight:600;color:var(--sub);display:flex;align-items:center;gap:8px}.nvi .st .bx{display:flex;gap:12px}.nvi .st .bx div{flex:1;border:1px solid #232d33;border-radius:16px;padding:16px 18px;color:#5d6b73;font-size:16px;line-height:1.3}.nvi .st .bx b{display:block;font-size:20px;letter-spacing:3px;margin-bottom:8px;font-weight:400}.nvi .st p{margin:16px 0 0;color:var(--sub);font-size:16.5px;line-height:1.4}
+.nvi .rw{display:flex;align-items:center;gap:22px;padding:15px 22px;cursor:pointer;min-height:54px;box-sizing:border-box}.nvi .rw:active{background:#141c21}.nvi .rw .i{width:34px;display:flex;justify-content:center;color:#aab3b9;flex-shrink:0}.nvi .rw .tx{flex:1;min-width:0}.nvi .rw .t{font-size:19.5px}.nvi .rw .s{font-size:16px;color:var(--sub);margin-top:3px;line-height:1.35}
+.nvi .rw.gr .t,.nvi .rw.gr .i{color:var(--gr)}.nvi .rw.rd .t,.nvi .rw.rd .i{color:#f0536a}
+.nvi .rw .cg{width:50px;height:50px;border-radius:50%;background:var(--gr);color:#08130c;display:flex;align-items:center;justify-content:center;flex-shrink:0;margin-left:-8px;margin-right:-8px}
+.nvi .rw .own{border:1px solid #1d6b4b;color:#2fd37a;background:#0f2e24;border-radius:6px;padding:3px 9px;font-size:14px}
+.nvi .fh{display:flex;justify-content:space-between;align-items:center;padding:16px 22px 4px;color:var(--sub);font-size:17px}
+.nvi .foot{padding:14px 32px;text-align:center;color:var(--sub);font-size:16px;line-height:1.4}.nvi .sep{height:8px;background:#0e1519}
+.nvi .sw{width:60px;height:36px;border-radius:18px;border:2px solid #8d979e;box-sizing:border-box;background:#1d2327;display:flex;align-items:center;padding:0 4px;flex-shrink:0}.nvi .sw i{width:22px;height:22px;border-radius:50%;background:#8d979e;transition:.15s}.nvi .sw.on{background:#0f5a34;border-color:var(--gr)}.nvi .sw.on i{transform:translateX(24px);background:var(--gr)}`
+  document.head.appendChild(cst)
+
+  const CI = {
+    fwd: S('<path d="M15 5l5 5-5 5"/><path d="M4 19v-3a6 6 0 0 1 6-6h10"/>', 24, 1.9), share: S('<circle cx="18" cy="5.5" r="2.6"/><circle cx="6" cy="12" r="2.6"/><circle cx="18" cy="18.5" r="2.6"/><path d="M8.3 10.7l7.4-3.8M8.3 13.3l7.4 3.8"/>', 24, 1.9),
+    link: S('<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3A4 4 0 0 0 11 18.7l1-1"/>', 26, 2.1), bell: S('<path d="M6 17v-6a6 6 0 0 1 12 0v6l1.6 2H4.4z"/><path d="M10 21.2a2.2 2.2 0 0 0 4 0"/>', 24, 1.8),
+    globe: S('<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.6 2.6 3.8 5.6 3.8 9s-1.2 6.4-3.8 9c-2.6-2.6-3.8-5.6-3.8-9S9.4 5.6 12 3z"/>', 24, 1.7),
+    gear: S('<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3h0a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5h0a1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8v0a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>', 24, 1.6),
+    warn: S('<path d="M12 3.5L2.8 19.5h18.4z"/><path d="M12 10v4.5M12 17.2v.01"/>', 24, 1.8), addp: S('<circle cx="9" cy="8" r="3.6"/><path d="M2.5 20c0-3.6 3-5.6 6.5-5.6 1.4 0 2.6.3 3.6.8"/><path d="M18 14v6M15 17h6"/>', 26, 2),
+    arrow: S('<path d="M4 12h16M13 5l7 7-7 7"/>', 24, 2), thumb: S('<path d="M10 15H5.5a1.5 1.5 0 0 1-1.4-2l2.2-6A2 2 0 0 1 8.2 6H17v9l-3.5 5.5a1.6 1.6 0 0 1-3-.9z"/><path d="M17 6h3v9h-3"/>', 24, 1.8),
+    eye: S('<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>', 17, 2), tick: S('<path d="m5 12.5 4.5 4.5L19 7.5"/>', 17, 2.4),
+    cam: S('<path d="M4 8a2 2 0 0 1 2-2h1.2l1-1.6h5.6l1 1.6H18a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z"/><circle cx="12" cy="13" r="3.2"/>', 18, 2), bc: S('<circle cx="12" cy="12" r="1.8" fill="currentColor"/><path d="M8.2 8.2a5.4 5.4 0 0 0 0 7.6M15.8 8.2a5.4 5.4 0 0 1 0 7.6M5.4 5.4a9.4 9.4 0 0 0 0 13.2M18.6 5.4a9.4 9.4 0 0 1 0 13.2"/>', 20, 1.9),
+    smile: S('<circle cx="12" cy="12" r="8.5"/><path d="M8.5 14c1 1.4 2.2 2 3.5 2s2.5-.6 3.5-2M9 9.8h.01M15 9.8h.01"/>', 20, 1.8), sendi: '<svg viewBox="0 0 24 24" width="26" height="26" fill="currentColor"><path d="M3.4 20.4 21 12 3.4 3.6 3.4 10.2 15 12 3.4 13.8z"/></svg>',
+    chan: '<svg viewBox="0 0 24 24" width="56%" height="56%" fill="currentColor"><path d="M4 4h16a1.5 1.5 0 0 1 1.5 1.5v10A1.5 1.5 0 0 1 20 17H9l-4.5 4v-4H4a1.5 1.5 0 0 1-1.5-1.5v-10A1.5 1.5 0 0 1 4 4z" transform="translate(0 -1)"/><circle cx="12" cy="10" r="1.7" fill="#6b7c85"/><path d="M8.6 7.2a4.8 4.8 0 0 0 0 5.6M15.4 7.2a4.8 4.8 0 0 1 0 5.6" stroke="#6b7c85" stroke-width="1.4" fill="none" stroke-linecap="round"/></svg>'
+  }
+  const QUICK = ['👍', '❤️', '😂', '😮', '😢', '🙏']
+  const MORE = '😀 😃 😄 😁 😆 😅 🤣 😊 😇 🙂 😉 😍 🥰 😘 😋 😜 🤩 🥳 😎 😏 😔 😭 😤 😡 🥺 😱 🤔 🙄 🤗 🤝 👏 🙌 💪 👀 🔥 ✨ 🎉 💯 🧡 💛 💚 💙 💜 🖤 💔 ⚽ 🎮 🎵 📸 🚀 🌎 🌙 ☀️ ⭐ 🍕 🍺 🐶 🐱 🦁 🌹 🇺🇾 🇦🇷 🇧🇷'.split(' ')
+  const linkify = t => esc(t).replace(/(https?:\/\/[^\s<]+)/g, '<a href="$1" target="_blank" rel="noopener">$1</a>')
+  const copyText = async t => { try { await navigator.clipboard.writeText(t); return true } catch (e) { return false } }
+  const unsupported = (t, m) => dialog(t, m, [['Entendido']])
+
   async function openChannel(c) {
-    const el = $('div', 'nv-scr', '<div class="nv-sh"><span class="nv-ib" id="b">' + IC.back + '</span><div class="ava"></div><div class="who"><div class="n"></div><div class="w"></div></div><span class="nv-ib" id="m">' + IC.dots + '</span></div><div class="posts"></div>')
-    document.body.appendChild(el); push(() => { el.remove(); reload() })
-    el.querySelector('#b').onclick = pop; el.querySelector('.ava').appendChild(avatar(c.id, 42, null, c.picture)); el.querySelector('.n').textContent = c.name
-    const box = el.querySelector('.posts'); box.innerHTML = '<div class="nv-empty">Cargando…</div>'
-    el.querySelector('#m').onclick = () => dialog(c.name, '¿Dejar de seguir este canal?', [['Cancelar'], ['Dejar de seguir', async () => { const r = await post('/api/novedades/canales/dejar', { id: c.id }).catch(() => ({ ok: false, error: 'Error de conexión' })); if (r.ok) { toast('Dejaste de seguir el canal'); pop() } else toast(r.error || 'No se pudo') }, true]])
-    const r = await get('/api/novedades/canal/' + encodeURIComponent(c.id)).catch(() => ({ ok: false }))
-    if (!r.ok) { box.innerHTML = '<div class="nv-empty">No se pudo cargar el canal</div>'; return }
-    el.querySelector('.n').textContent = r.name; el.querySelector('.w').textContent = r.subscribers != null ? r.subscribers + ' seguidores' : 'Canal'
-    box.innerHTML = ''
-    if (r.description) { const d = $('div', 'nv-info'); d.textContent = r.description; box.appendChild(d) }
-    if (!r.posts.length) { const e = $('div', 'nv-empty'); e.textContent = 'No hay publicaciones guardadas. Solo se muestran las que llegan mientras el bot está conectado; Baileys no permite recuperar el historial anterior del canal.'; box.appendChild(e) }
-    let lastDay = ''
-    r.posts.forEach(p => {
-      const day = new Date(p.ts).toDateString(); if (day !== lastDay) { lastDay = day; const dv = $('div', 'nv-day'); dv.textContent = new Date(p.ts).toLocaleDateString('es', { day: 'numeric', month: 'long', year: 'numeric' }); box.appendChild(dv) }
-      const b = $('div', 'nv-post' + (p.type === 'sticker' ? ' st' : ''))
-      if (p.mediaUrl && p.type === 'image') { const m = $('img'); m.src = p.mediaUrl; b.appendChild(m) } else if (p.mediaUrl && p.type === 'video') { const m = $('video'); m.src = p.mediaUrl; m.controls = true; m.playsInline = true; b.appendChild(m) } else if (p.mediaUrl && p.type === 'sticker') { const m = $('img'); m.src = p.mediaUrl; b.appendChild(m) } else if (p.mediaUrl && p.type === 'audio') { const m = $('audio'); m.src = p.mediaUrl; m.controls = true; b.appendChild(m) }
-      if (p.text) { const t = $('div', 'txt'); t.textContent = p.text; b.appendChild(t) }
-      const tm = $('div', 'tm'); tm.textContent = hm(p.ts); b.appendChild(tm)
-      if (p.serverId && caps.react) { const rc = $('div', 'rc'); ['❤️', '👍', '😂'].forEach(em => { const s = $('span'); s.textContent = em; s.onclick = async () => { const x = await post('/api/novedades/canales/reaccionar', { id: c.id, serverId: p.serverId, emoji: em }).catch(() => ({ ok: false })); toast(x.ok ? 'Reacción enviada' : (x.error || 'No se pudo reaccionar')) }; rc.appendChild(s) }); b.appendChild(rc) }
-      box.appendChild(b)
-    })
-    box.scrollTop = box.scrollHeight
+    const st = { id: c.id, name: c.name, picture: c.picture, posts: [], isAdmin: false, isOwner: false, muted: false, subscribers: null, link: '', description: '', createdAt: null, adminCount: null, reactionCodes: null, loaded: false, q: '', searching: false }
+    const el = $('div', 'nv-scr nvc', '<div class="nvc-hd"></div><div class="nvc-chat"></div><div class="nvc-bar" style="display:none"></div>')
+    document.body.appendChild(el)
+    const off = () => { sk && sk.off && sk.off('novedades_canal', onUpd) }
+    const onUpd = d => { if (d && d.id === st.id) load() }
+    push(() => { off(); el.remove(); reload() }); if (sk) sk.on('novedades_canal', onUpd)
+    const hd = el.querySelector('.nvc-hd'), chat = el.querySelector('.nvc-chat'), bar = el.querySelector('.nvc-bar')
+    const chAv = size => { const a = avatar(st.id, size, null, st.picture); if (!st.picture) { a.innerHTML = CI.chan; a.style.backgroundColor = '#6b7c85'; a.style.color = '#e9edef' } return a }
+    const fol = () => st.subscribers != null ? st.subscribers + (st.subscribers === 1 ? ' seguidor' : ' seguidores') : 'Canal'
+    const shareLink = async () => { if (!st.link) return toast('Este canal no tiene enlace disponible'); if (navigator.share) { try { await navigator.share({ title: st.name, url: st.link }); return } catch (e) { if (e && e.name === 'AbortError') return } } toast((await copyText(st.link)) ? 'Enlace copiado' : 'No se pudo copiar el enlace') }
+    const copyLink = async () => { if (!st.link) return toast('Este canal no tiene enlace disponible'); toast((await copyText(st.link)) ? 'Enlace copiado' : 'No se pudo copiar el enlace') }
+    const waShare = t => window.open('https://wa.me/?text=' + encodeURIComponent(t), '_blank')
+    const toggleMute = async () => { const r = await post('/api/novedades/canal/silenciar', { id: st.id, mute: !st.muted }).catch(() => ({ ok: false, error: 'Error de conexión' })); if (r.ok) { st.muted = r.muted; toast(st.muted ? 'Canal silenciado' : 'Notificaciones activadas'); drawAll() } else toast(r.error || 'No se pudo cambiar') }
+    const unfollow = () => dialog('¿Dejar de seguir «' + st.name + '»?', 'Dejarás de recibir sus publicaciones.', [['Cancelar'], ['Dejar de seguir', async () => { const r = await post('/api/novedades/canales/dejar', { id: st.id }).catch(() => ({ ok: false, error: 'Error de conexión' })); if (r.ok) { toast('Dejaste de seguir el canal'); pop() } else toast(r.error || 'No se pudo') }, true]])
+    const typed = (title, msg, expected, run) => { const i = $('input', 'nv-in'); i.placeholder = expected; dialog(title, msg + '\n\nPara confirmar, escribe el nombre del canal: «' + expected + '».', [['Cancelar'], ['Confirmar', () => { if (i.value.trim() !== expected.trim()) { toast('El nombre no coincide'); return false } run(i.value.trim()) }, true]], i); setTimeout(() => i.focus(), 80) }
+    const edit = (title, label, value, multi, save) => { const i = $(multi ? 'textarea' : 'input', 'nv-in'); i.value = value || ''; i.placeholder = label; i.maxLength = multi ? 2048 : 100; if (multi) { i.rows = 4; i.style.resize = 'none' } dialog(title, '', [['Cancelar'], ['Guardar', async () => { const r = await save(i.value); if (r && r.ok) { toast('Guardado'); await load() } else toast((r && r.error) || 'No se pudo guardar') }]], i); setTimeout(() => i.focus(), 80) }
+    const patch = b => post('/api/novedades/canal/editar', { id: st.id, ...b }).catch(() => ({ ok: false, error: 'Error de conexión' }))
+    const pickPhoto = () => { const f = $('input'); f.type = 'file'; f.accept = 'image/*'; f.onchange = async () => { const fl = f.files[0]; if (!fl) return; try { toast('Subiendo foto…'); const u = await new Promise((ok, no) => { const url = URL.createObjectURL(fl), im = new Image(); im.onload = () => { const s = Math.min(im.width, im.height), k = Math.min(1, 640 / s), cv = document.createElement('canvas'); cv.width = cv.height = Math.round(s * k); cv.getContext('2d').drawImage(im, (im.width - s) / 2, (im.height - s) / 2, s, s, 0, 0, cv.width, cv.height); URL.revokeObjectURL(url); ok(cv.toDataURL('image/jpeg', 0.88)) }; im.onerror = no; im.src = url }); const r = await patch({ picture: u }); if (r.ok) { toast('Foto actualizada'); load() } else toast(r.error || 'No se pudo cambiar la foto') } catch (e) { toast('No se pudo leer la imagen') } }; f.click() }
+
+    function drawHd() {
+      hd.innerHTML = ''
+      if (st.searching) { const b = $('span', 'nv-ib', IC.back); b.onclick = () => { st.searching = false; st.q = ''; drawHd(); drawPosts() }; const i = $('input', 'nv-si'); i.placeholder = 'Buscar'; i.value = st.q; i.oninput = () => { st.q = i.value; drawPosts() }; hd.append(b, i); setTimeout(() => i.focus(), 40); return }
+      const b = $('span', 'nv-ib', IC.back); b.onclick = pop
+      const who = $('div', 'who', '<div class="n"></div><div class="w"></div>'); who.querySelector('.n').textContent = st.name; who.querySelector('.w').textContent = fol(); who.onclick = openInfo
+      hd.append(b, chAv(46), who)
+      if (st.link) { const l = $('span', 'nv-ib', CI.link); l.setAttribute('aria-label', 'Compartir enlace'); l.onclick = shareLink; hd.appendChild(l) }
+      const m = $('span', 'nv-ib', IC.dots); m.onclick = () => menu(m); hd.appendChild(m)
+    }
+    function menu(anchor) {
+      const rows = [['Información del canal', openInfo], ['Buscar', () => { st.searching = true; drawHd() }], [st.muted ? 'Activar notificaciones' : 'Silenciar notificaciones', toggleMute]]
+      if (st.isAdmin) rows.push(['Ajustes del canal', openSettings]); rows.push(['Copiar enlace', copyLink], ['Compartir', shareLink])
+      if (!st.isOwner) rows.push(['Dejar de seguir', unfollow])
+      const d = $('div', 'nv-dim nv-clear', '<div class="nv-menu"></div>'); rows.forEach(([l, f]) => { const r = $('div', 'nv-mi'); r.textContent = l; r.onclick = () => { d.remove(); f() }; d.firstChild.appendChild(r) }); d.onclick = e => { if (e.target === d) d.remove() }; document.body.appendChild(d)
+    }
+    function day(ts) { return new Date(ts).toLocaleDateString('es', { day: 'numeric', month: 'long', year: 'numeric' }) }
+    function dayLabel(ts) { const d = new Date(ts), n = new Date(), y = new Date(n); y.setDate(y.getDate() - 1); return d.toDateString() === n.toDateString() ? 'Hoy' : d.toDateString() === y.toDateString() ? 'Ayer' : day(ts) }
+    function drawPosts() {
+      chat.innerHTML = ''
+      const q = norm(st.q), list = st.posts.filter(p => !q || norm(p.text).includes(q))
+      if (!q) {
+        const t0 = st.createdAt || (st.posts[0] && st.posts[0].ts); if (t0) { const p = $('div', 'nvc-pill'); p.textContent = dayLabel(t0); chat.appendChild(p) }
+        const n = $('div', 'nvc-note', CI.bc + '<span></span>'); n.lastChild.textContent = 'Este canal es público y visible para cualquiera, incluido WhatsApp. ' + (st.isAdmin ? 'Tu perfil y número de teléfono tienen más privacidad.' : 'Los datos personales de sus administradores tienen más privacidad.') + ' Toca para obtener más información.'
+        n.onclick = () => unsupported('Canal público', 'Cualquier persona puede encontrar este canal y ver sus publicaciones. El teléfono del administrador no se muestra a los seguidores.'); chat.appendChild(n)
+        if (st.isOwner && st.createdAt) { const p = $('div', 'nvc-pill'); p.textContent = 'Creaste este canal, ' + st.name + '.'; chat.appendChild(p) }
+        if (st.isAdmin && !localStorage.getItem('chPromo:' + st.id)) {
+          const pr = $('div', 'nvc-promo', '<div class="pa"></div><h4></h4><div class="b1 nvc-pb"><span></span></div><div class="b2 nvc-pb"><span></span></div>')
+          const pa = pr.querySelector('.pa'); pa.appendChild(chAv(88)); const cam = $('span', 'cam', CI.cam); cam.setAttribute('aria-label', 'Cambiar foto'); cam.onclick = pickPhoto; pa.appendChild(cam)
+          pr.querySelector('h4').textContent = 'Aumenta los seguidores de "' + st.name + '"'
+          const b1 = pr.querySelector('.b1'); b1.insertAdjacentHTML('afterbegin', S('<circle cx="11" cy="13" r="7"/><circle cx="11" cy="13" r="3.2"/><path d="M19 2.5v4M17 4.5h4"/>', 24, 1.9)); b1.lastChild.textContent = 'Compartir en mi estado'
+          b1.onclick = () => { if (!st.link) return toast('Este canal no tiene enlace disponible'); dialog('Compartir en tu estado', 'Se publicará un estado de texto con el enlace del canal para ' + privTxt() + '.', [['Cancelar'], ['Publicar', async () => { const r = await post('/api/novedades/publicar', { text: 'Sigue mi canal «' + st.name + '»\n' + st.link, color: '#128c7e' }).catch(() => ({ ok: false, error: 'Error de conexión' })); toast(r.ok ? 'Estado publicado' : (r.error || 'No se pudo publicar')); if (r.ok) reload() }]]) }
+          const b2 = pr.querySelector('.b2'); b2.insertAdjacentHTML('afterbegin', IC.plus); b2.lastChild.textContent = 'Invitar a administradores'
+          b2.onclick = () => unsupported('Invitar a administradores', 'Baileys no incluye la función de invitar administradores a un canal. Puedes hacerlo desde la app de WhatsApp en tu teléfono (Información del canal → Invitar a administradores).')
+          chat.appendChild(pr)
+        }
+      }
+      let last = ''
+      if (!list.length) { const e = $('div', 'nvc-pill'); e.textContent = q ? 'No hay publicaciones que coincidan' : (st.loaded ? 'Aún no hay publicaciones. Solo se muestran las que llegan con el bot conectado.' : 'Cargando…'); chat.appendChild(e) }
+      list.forEach(p => { const dd = new Date(p.ts).toDateString(); if (dd !== last && last) { const pl = $('div', 'nvc-pill'); pl.textContent = dayLabel(p.ts); chat.appendChild(pl) } last = dd; chat.appendChild(postEl(p)) })
+      if (!q && !st.searching) setTimeout(() => { chat.scrollTop = chat.scrollHeight }, 0)
+    }
+    function postEl(p) {
+      const w = $('div', 'nvc-pw'), b = $('div', 'nvc-post' + (st.isAdmin ? ' own' : '') + (p.type === 'sticker' ? ' stk' : ''))
+      if (p.mediaUrl) { const m = p.type === 'video' ? $('video') : p.type === 'audio' ? $('audio') : $('img'); m.src = p.mediaUrl; if (p.type === 'video' || p.type === 'audio') { m.controls = true; m.playsInline = true } else m.onclick = () => window.open(p.mediaUrl, '_blank'); b.appendChild(m) }
+      if (p.text) { const t = $('div', 'txt'); t.innerHTML = linkify(p.text); b.appendChild(t) }
+      const mt = $('div', 'mt'); if (st.isAdmin && p.views != null) mt.insertAdjacentHTML('beforeend', CI.eye + '<span>' + p.views + '</span><span>•</span>')
+      mt.insertAdjacentHTML('beforeend', '<span>' + hm(p.ts) + '</span>'); if (st.isAdmin && p.fromMe) mt.insertAdjacentHTML('beforeend', CI.tick); b.appendChild(mt); w.appendChild(b)
+      const act = $('div', 'nvc-act'), fw = $('span', 'nvc-fw', CI.fwd); fw.setAttribute('aria-label', 'Reenviar publicación'); fw.onclick = () => waShare((p.text ? p.text + '\n' : '') + (st.link || '')); act.appendChild(fw)
+      const mine = p.serverId ? localStorage.getItem('chReact:' + st.id + ':' + p.serverId) : null
+      Object.entries(p.reactions || {}).sort((a, b) => b[1] - a[1]).forEach(([e, n]) => { const r = $('span', 'nvc-rc' + (mine === e ? ' me' : '')); r.textContent = e + ' ' + n; r.onclick = () => react(p, e); act.appendChild(r) })
+      const mm = mine
+      if (mm && !(p.reactions || {})[mm]) { const r = $('span', 'nvc-rc me'); r.textContent = mm + ' 1'; r.onclick = () => react(p, mm); act.appendChild(r) }
+      const add = $('span', 'nvc-rc add', CI.smile); add.setAttribute('aria-label', 'Reaccionar'); add.onclick = ev => reactPicker(p, add); act.appendChild(add)
+      w.appendChild(act); return w
+    }
+    function reactPicker(p, anchor) {
+      if (!p.serverId || !caps.react) return toast('No se puede reaccionar a esta publicación')
+      if (st.reactionCodes === 'NONE') return toast('Este canal no admite reacciones')
+      document.querySelectorAll('.nvc-rp').forEach(x => x.remove())
+      const bx = $('div', 'nvc-rp'), r = anchor.getBoundingClientRect(); bx.style.left = Math.max(8, Math.min(r.left, innerWidth - 8 - 6 * 46 - 60)) + 'px'; bx.style.top = Math.max(60, r.top - 62) + 'px'
+      QUICK.forEach(e => { const s = $('span'); s.textContent = e; s.onclick = () => { bx.remove(); react(p, e) }; bx.appendChild(s) })
+      if (st.reactionCodes !== 'BASIC') { const mo = $('span'); mo.innerHTML = IC.plus.replace('width="20"', 'width="26"').replace('height="20"', 'height="26"'); mo.style.cssText = 'display:flex;align-items:center;color:#aebac1'; mo.onclick = () => { bx.remove(); sheet('Reaccionar', (rows, d) => { const g = $('div', 'nvc-eg'); MORE.forEach(e => { const s = $('span'); s.textContent = e; s.onclick = () => { d.remove(); react(p, e) }; g.appendChild(s) }); rows.appendChild(g) }) }; bx.appendChild(mo) }
+      document.body.appendChild(bx); const away = ev => { if (!bx.contains(ev.target)) { bx.remove(); document.removeEventListener('pointerdown', away, true) } }; setTimeout(() => document.addEventListener('pointerdown', away, true), 0)
+    }
+    async function react(p, emoji) {
+      const key = 'chReact:' + st.id + ':' + p.serverId, prev = localStorage.getItem(key), removing = prev === emoji
+      const r = await post('/api/novedades/canales/reaccionar', { id: st.id, serverId: p.serverId, emoji: removing ? '' : emoji }).catch(() => ({ ok: false, error: 'Error de conexión' }))
+      if (!r.ok) return toast(r.error || 'No se pudo reaccionar')
+      p.reactions = p.reactions || {}
+      if (prev && p.reactions[prev]) { p.reactions[prev]--; if (p.reactions[prev] <= 0) delete p.reactions[prev] }
+      if (removing) localStorage.removeItem(key); else { p.reactions[emoji] = (p.reactions[emoji] || 0) + 1; try { localStorage.setItem(key, emoji) } catch (e) {} }
+      drawPosts()
+    }
+    function drawBar() {
+      bar.innerHTML = ''; bar.style.display = 'flex'; bar.classList.toggle('f', !st.isAdmin)
+      if (st.isAdmin) {
+        bar.innerHTML = '<div class="box"><textarea rows="1" placeholder="Escribe algo"></textarea></div><button class="sd" aria-label="Publicar">' + CI.sendi + '</button>'
+        const ta = bar.querySelector('textarea'), sd = bar.querySelector('.sd'); let busy = false
+        ta.oninput = () => { ta.style.height = 'auto'; ta.style.height = Math.min(120, ta.scrollHeight) + 'px' }
+        sd.onclick = async () => { const t = ta.value.trim(); if (!t || busy) return; busy = true; sd.style.opacity = .5; const r = await post('/api/novedades/canal/publicar', { id: st.id, text: t }).catch(() => ({ ok: false, error: 'Error de conexión' })); busy = false; sd.style.opacity = 1; if (r.ok) { ta.value = ''; ta.style.height = 'auto'; load() } else toast(r.error || 'No se pudo publicar') }
+      } else {
+        const a = $('span', '', (st.muted ? CI.bell : CI.bell) + '<span></span>'); a.lastChild.textContent = st.muted ? 'Activar notificaciones' : 'Silenciar'; a.onclick = toggleMute
+        const b = $('span', '', CI.share + '<span>Compartir</span>'); b.onclick = shareLink; bar.append(a, b)
+      }
+    }
+    function drawAll() { drawHd(); drawPosts(); drawBar() }
+
+    // ---- información del canal ----
+    function openInfo() {
+      const v = $('div', 'nv-scr nvi', ''); document.body.appendChild(v); st.infoEl = v; push(() => { v.remove(); st.infoEl = null })
+      const paint = () => {
+        const keep = v.scrollTop; v.innerHTML = ''
+        const top = $('div', 'top'), bk = $('span', 'nv-ib', IC.back); bk.onclick = pop; const mm = $('span', 'nv-ib', IC.dots); mm.onclick = () => menu(mm); top.append(bk, mm); v.appendChild(top)
+        const hero = $('div', 'hero', '<div class="av"></div><h2></h2><div class="sub"></div><div class="acts"></div>')
+        const av = chAv(190); hero.querySelector('.av').replaceWith(av)
+        hero.querySelector('h2').textContent = st.name; hero.querySelector('.sub').textContent = 'Canal • ' + fol()
+        ;[[CI.fwd, 'Reenviar', () => { if (!st.link) return toast('Este canal no tiene enlace disponible'); waShare(st.name + '\n' + st.link) }], [CI.share, 'Compartir', shareLink], [IC.search, 'Buscar', () => { pop(); st.searching = true; drawHd() }]].forEach(([ic, l, f]) => { const b = $('div', '', '<div class="c">' + ic + '</div><div></div>'); b.lastChild.textContent = l; b.onclick = f; hero.querySelector('.acts').appendChild(b) })
+        v.appendChild(hero)
+        const d = $('div', 'blk', '<div class="d"></div><div class="m"></div>'); d.querySelector('.d').textContent = st.description || 'Sin descripción'; if (!st.description) d.querySelector('.d').style.color = 'var(--sub)'
+        if (st.createdAt) d.querySelector('.m').textContent = 'Se creó ' + dayLabel(st.createdAt).toLowerCase() + ' a las ' + hm(st.createdAt); else d.querySelector('.m').remove(); v.appendChild(d)
+        const s = $('div', 'blk st', '<h5>Estadísticas de los últimos 30 días</h5><div class="bx"><div><b>— —</b>Cuentas alcanzadas</div><div><b>— —</b>Cantidad neta de seguidores nuevos</div></div><p></p>'); s.querySelector('p').textContent = 'Las estadísticas no están disponibles en el panel: Baileys no las ofrece. Consúltalas en la app de WhatsApp en tu teléfono.'; v.appendChild(s)
+        const row = (ic, t, sub, f, cls, right) => { const r = $('div', 'rw ' + (cls || ''), '<span class="i">' + ic + '</span><div class="tx"><div class="t"></div><div class="s"></div></div>'); r.querySelector('.t').textContent = t; if (sub) r.querySelector('.s').textContent = sub; else r.querySelector('.s').remove(); if (right) r.appendChild(right); r.onclick = f; v.appendChild(r); return r }
+        v.appendChild($('div', 'sep'))
+        const sw = $('span', 'sw' + (st.muted ? '' : ' on'), '<i></i>'); row(CI.bell, 'Notificaciones', st.muted ? 'Silenciadas' : 'Activadas', toggleMute, '', sw)
+        v.appendChild($('div', 'sep'))
+        row(CI.globe, 'Canal público', 'Todos podrán ver lo que compartas, excepto tu número de teléfono. Toca para obtener más información.', () => unsupported('Canal público', 'Cualquier persona puede encontrar este canal y ver sus publicaciones. El teléfono del administrador no se muestra a los seguidores.'))
+        if (st.isAdmin) { row(CI.gear, 'Ajustes del canal', '', openSettings); row(CI.warn, 'Alertas del canal', '', () => unsupported('Alertas del canal', 'Baileys no incluye la configuración de alertas del canal. Puedes cambiarla desde la app de WhatsApp en tu teléfono.')) }
+        v.appendChild($('div', 'sep'))
+        const fh = $('div', 'fh', '<span></span>'); fh.firstChild.textContent = fol(); const sc = $('span', 'nv-ib', IC.search); sc.style.color = 'var(--sub)'; sc.onclick = () => unsupported('Seguidores', 'WhatsApp no entrega la lista de seguidores a Baileys, así que no se puede buscar entre ellos.'); fh.appendChild(sc); v.appendChild(fh)
+        if (st.isAdmin) {
+          row('', 'Invitar seguidores', '', () => { if (!st.link) return toast('Este canal no tiene enlace disponible'); waShare('Sigue mi canal «' + st.name + '»\n' + st.link) }).querySelector('.i').innerHTML = '<span class="cg">' + CI.addp + '</span>'
+          row('', 'Invitar a administradores', '', () => unsupported('Invitar a administradores', 'Baileys no incluye la función de invitar administradores. Puedes hacerlo desde la app de WhatsApp en tu teléfono.')).querySelector('.i').innerHTML = '<span class="cg">' + IC.plus.replace('width="20"', 'width="26"').replace('height="20"', 'height="26"') + '</span>'
+        }
+        const lk = row('', 'Enlace del canal', '', () => { if (!st.link) return toast('Este canal no tiene enlace disponible'); sheet('Enlace del canal', (rows, dd) => { const x = $('div', 'nv-sr', '<span class="t"></span>'); x.firstChild.textContent = st.link; x.firstChild.style.cssText = 'color:#53bdeb;word-break:break-all;white-space:normal'; rows.appendChild(x); [['Copiar enlace', copyLink], ['Compartir', shareLink]].forEach(([l, f]) => { const r = $('div', 'nv-sr', '<span class="t"></span>'); r.firstChild.textContent = l; r.onclick = () => { dd.remove(); f() }; rows.appendChild(r) }) }) }); lk.querySelector('.i').innerHTML = '<span class="cg">' + CI.link + '</span>'
+        if (st.isOwner) { const own = $('span', 'own'); own.textContent = 'Propietario'; const r = row(IC.person.replace('width="54%"', 'width="22"').replace('height="54%"', 'height="22"'), 'Tú', 'No eres visible para los seguidores.', () => {}, '', own); r.querySelector('.i').innerHTML = '<span class="nv-av" style="width:50px;height:50px;background:#3b2f20;color:#e8b64d;margin-left:-8px;margin-right:-8px;display:flex;align-items:center;justify-content:center">' + IC.person + '</span>' }
+        row(CI.globe, 'Traducir mensajes', '', () => unsupported('Traducir mensajes', 'Baileys no incluye la traducción de mensajes de canales; esta función solo existe en la app de WhatsApp.'), '', $('span', 'sw', '<i></i>'))
+        const ft = $('div', 'foot'); ft.textContent = 'Solo puedes ver seguidores individuales que tengas guardados entre tus contactos.'; v.appendChild(ft); v.appendChild($('div', 'sep'))
+        if (st.isOwner) {
+          row(CI.arrow, 'Transferir propiedad', '', transfer, 'gr'); row(IC.trash.replace('width="24"', 'width="24"'), 'Eliminar canal', '', () => typed('Eliminar canal', 'Se eliminará el canal y todas sus publicaciones. No se puede deshacer.', st.name, async c => { const r = await post('/api/novedades/canal/eliminar', { id: st.id, confirm: c }).catch(() => ({ ok: false, error: 'Error de conexión' })); if (r.ok) { toast('Canal eliminado'); const n = layers.length; while (layers.length) { const f = layers.pop(); f && f() } history.go(-n) } else toast(r.error || 'No se pudo eliminar') }), 'rd')
+        } else row(CI.thumb, 'Dejar de seguir', '', unfollow, 'rd')
+        row(CI.thumb, 'Reportar canal', '', () => unsupported('Reportar canal', 'Baileys no incluye la función de reportar canales. Puedes reportarlo desde la app de WhatsApp (Información del canal → Reportar canal).'), 'rd')
+        v.appendChild($('div', 'foot')); v.scrollTop = keep
+      }
+      v._paint = paint; paint()
+    }
+    function transfer() {
+      get('/api/novedades/privacidad').then(p => { const cs = p.contacts || []; if (!cs.length) return toast('No hay contactos en el panel para transferir la propiedad')
+        sheet('Transferir propiedad a…', (rows, d) => cs.forEach(c => { const r = $('div', 'nv-sr', '<span class="t"></span>'); r.firstChild.textContent = c.name; r.onclick = () => { d.remove(); typed('Transferir propiedad', 'El nuevo propietario podrá administrar y eliminar el canal. Pasarás a ser administrador.', st.name, async cf => { const x = await post('/api/novedades/canal/transferir', { id: st.id, to: c.id, confirm: cf }).catch(() => ({ ok: false, error: 'Error de conexión' })); if (x.ok) { toast('Propiedad transferida'); load() } else toast(x.error || 'No se pudo transferir') }) }; rows.appendChild(r) })) }).catch(() => toast('No se pudieron cargar los contactos'))
+    }
+    // ---- ajustes del canal (solo administradores; el servidor lo vuelve a comprobar) ----
+    function openSettings() {
+      if (!st.isAdmin) return
+      const v = $('div', 'nv-scr nvi', ''); document.body.appendChild(v); st.setEl = v; push(() => { v.remove(); st.setEl = null })
+      const paint = () => {
+        v.innerHTML = ''; const top = $('div', 'top'), bk = $('span', 'nv-ib', IC.back); bk.onclick = pop; top.appendChild(bk); const t = $('div', 'n'); t.textContent = 'Ajustes del canal'; t.style.cssText = 'flex:1;font-size:21px;padding:10px 8px'; top.appendChild(t); v.appendChild(top)
+        const row = (t, sub, f) => { const r = $('div', 'rw', '<div class="tx"><div class="t"></div><div class="s"></div></div>'); r.querySelector('.t').textContent = t; r.querySelector('.s').textContent = sub || ''; if (!sub) r.querySelector('.s').remove(); r.onclick = f; v.appendChild(r) }
+        row('Nombre', st.name, () => edit('Nombre del canal', 'Nombre', st.name, false, val => patch({ name: val })))
+        row('Descripción', st.description || 'Sin descripción', () => edit('Descripción', 'Descripción', st.description, true, val => patch({ description: val })))
+        row('Foto del canal', 'Cambiar o quitar', () => sheet('Foto del canal', (rows, d) => [['Cambiar foto', pickPhoto], ['Quitar foto', async () => { const r = await patch({ removePicture: true }); if (r.ok) { toast('Foto eliminada'); load() } else toast(r.error || 'No se pudo quitar la foto') }]].forEach(([l, f]) => { const x = $('div', 'nv-sr', '<span class="t"></span>'); x.firstChild.textContent = l; x.onclick = () => { d.remove(); f() }; rows.appendChild(x) })))
+        row('Enlace del canal', st.link || 'No disponible', () => st.link ? copyLink() : toast('Este canal no tiene enlace disponible'))
+        row('Administradores', st.adminCount != null ? st.adminCount + ' administrador' + (st.adminCount === 1 ? '' : 'es') : 'No disponible', () => unsupported('Administradores', 'Baileys solo informa cuántos administradores hay: no permite verlos, invitarlos ni quitarlos. Gestiónalos desde la app de WhatsApp en tu teléfono.'))
+      }
+      v._paint = paint; paint()
+    }
+    async function load() {
+      const r = await get('/api/novedades/canal/' + encodeURIComponent(st.id)).catch(() => ({ ok: false }))
+      if (!r.ok) { if (!st.loaded) { chat.innerHTML = '<div class="nv-empty">No se pudo cargar el canal</div>' } return }
+      Object.assign(st, r, { loaded: true })
+      drawAll(); if (st.infoEl) st.infoEl._paint(); if (st.setEl) st.setEl._paint()
+    }
+    drawAll(); load()
   }
 
   // ---------- arranque ----------

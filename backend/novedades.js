@@ -179,14 +179,126 @@ export function registerNovedades(app, { io, db, getBot }) {
     } catch (e) { res.json({ ok: false, canales: [], error: e?.message }) }
   })
 
+  // ---------- canales: rol real, estadísticas en vivo y acciones de administrador ----------
+  // El rol (OWNER / ADMIN / SUBSCRIBER) lo decide WhatsApp: se consulta en CADA operación; nunca se confía en el navegador.
+  const F_STATS = path.join(DIR, "canales-stats.json")
+  let cstats = load(F_STATS, {})
+  let sT = null
+  const saveStatsSoon = () => { clearTimeout(sT); sT = setTimeout(() => save(F_STATS, cstats), 2000) }
+  const slot = (id, sid) => ((cstats[id] ||= {})[sid] ||= { views: 0, reactions: {} })
+  let attachedNl = null
+  const attachNl = c => {
+    // Visualizaciones y reacciones reales que WhatsApp notifica mientras el bot está conectado
+    c.ev.on("newsletter.view", u => { try { const n = Number(u?.count); if (u?.id && u?.server_id != null && Number.isFinite(n)) { slot(u.id, String(u.server_id)).views = n; saveStatsSoon(); io.emit("novedades_canal", { id: u.id }) } } catch {} })
+    c.ev.on("newsletter.reaction", u => {
+      try {
+        const code = u?.reaction?.code; if (!u?.id || u?.server_id == null || !code) return
+        const r = slot(u.id, String(u.server_id)).reactions, n = Number(u.reaction.count)
+        if (Number.isFinite(n)) { if (n > 0 && !u.reaction.removed) r[code] = n; else if (n <= 0 || u.reaction.removed) { if (Number.isFinite(n) && n > 0) r[code] = n; else delete r[code] } }
+        else if (u.reaction.removed) { r[code] = Math.max(0, (r[code] || 1) - 1); if (!r[code]) delete r[code] } else r[code] = (r[code] || 0) + 1
+        saveStatsSoon(); io.emit("novedades_canal", { id: u.id })
+      } catch {}
+    })
+  }
+  const nlTick = setInterval(() => { const c = conn(); if (c && c !== attachedNl && c.ev && typeof c.ev.on === "function") { attachedNl = c; try { attachNl(c) } catch {} } }, 1000)
+  nlTick.unref?.()
+
+  const roleFrom = m => String(m?.viewer_metadata?.role ?? m?.viewerMetadata?.role ?? m?.role ?? "").toUpperCase()
+  const mutedFrom = m => String(m?.viewer_metadata?.mute ?? m?.viewerMetadata?.mute ?? m?.mute ?? "").toUpperCase() === "ON"
+  const isNl = id => typeof id === "string" && id.endsWith("@newsletter")
+  async function metaFresh(id) {
+    const c = conn(); if (!c || typeof c.newsletterMetadata !== "function") throw new Error("El bot no está conectado o esta versión no admite canales")
+    const m = await c.newsletterMetadata("jid", id); if (!m) throw new Error("Canal no encontrado"); return m
+  }
+  async function needRole(id, level) {
+    if (!isNl(id)) throw new Error("Canal no válido")
+    const m = await metaFresh(id), r = roleFrom(m)
+    const ok = level === "owner" ? r === "OWNER" : (r === "OWNER" || r === "ADMIN")
+    if (!ok) { const e = new Error(level === "owner" ? "Solo el propietario del canal puede hacer esto" : "Solo los administradores del canal pueden hacer esto"); e.code = 403; throw e }
+    return m
+  }
+  const fail = (res, e, d) => res.status(e?.code === 403 ? 403 : 200).json({ ok: false, error: e?.message || d })
+  const secs = v => { const n = Number(v); return Number.isFinite(n) && n > 0 ? (n < 1e12 ? n * 1000 : n) : null }
+
   app.get("/api/novedades/canal/:id", async (req, res) => {
     try {
-      const id = req.params.id; if (!id.endsWith("@newsletter")) return res.json({ ok: false })
+      const id = req.params.id; if (!isNl(id)) return res.json({ ok: false })
       try { await conn()?.subscribeNewsletterUpdates?.(id) } catch {}
-      const m = await metaOf(id), f = canales.followed[id] || {}
-      const posts = db.getChat(id, 200).messages.map(x => ({ type: x.type, text: x.content || "", mediaUrl: x.mediaUrl, ts: x.timestamp, serverId: x.waMessageKey?.server_id || null }))
-      res.json({ ok: true, id, name: m?.name || f.name || "Canal", picture: pic(m) || f.picture || "", description: m?.description || "", subscribers: m?.subscribers ?? f.subscribers ?? null, posts })
+      const m = await metaOf(id), f = canales.followed[id] || {}, role = roleFrom(m)
+      const link = m?.invite ? "https://whatsapp.com/channel/" + m.invite : ""
+      let adminCount = null
+      if (role === "OWNER" || role === "ADMIN") { try { const n = await conn()?.newsletterAdminCount?.(id); if (Number.isFinite(Number(n))) adminCount = Number(n) } catch {} }
+      const st = cstats[id] || {}
+      const posts = db.getChat(id, 300).messages.map(x => {
+        const sid = x.waMessageKey?.server_id ? String(x.waMessageKey.server_id) : null, s = sid ? st[sid] : null
+        return { type: x.type, text: x.content || "", mediaUrl: x.mediaUrl, ts: x.timestamp, serverId: sid, fromMe: !!x.fromMe, views: s ? s.views : null, reactions: s ? s.reactions : {} }
+      })
+      res.json({ ok: true, id, name: m?.name || f.name || "Canal", picture: pic(m) || f.picture || "", description: m?.description || "", subscribers: m?.subscribers ?? f.subscribers ?? null,
+        role: role || "UNKNOWN", isAdmin: role === "OWNER" || role === "ADMIN", isOwner: role === "OWNER", muted: mutedFrom(m), createdAt: secs(m?.creation_time ?? m?.creationTime), link, verified: String(m?.verification || "").toUpperCase() === "VERIFIED",
+        reactionCodes: String(m?.settings?.reaction_codes?.value ?? m?.reaction_codes?.value ?? "").toUpperCase() || null, adminCount, posts })
     } catch (e) { res.json({ ok: false, error: e?.message }) }
+  })
+
+  app.post("/api/novedades/canal/silenciar", async (req, res) => {
+    try {
+      const c = conn(), { id, mute } = req.body || {}
+      if (!c || !isNl(id)) return res.json({ ok: false, error: "Canal no válido o bot desconectado" })
+      const fn = mute ? c.newsletterMute : c.newsletterUnmute
+      if (typeof fn !== "function") return res.json({ ok: false, error: "Esta versión de Baileys no permite cambiar las notificaciones del canal" })
+      await fn.call(c, id); res.json({ ok: true, muted: !!mute })
+    } catch (e) { fail(res, e, "No se pudo cambiar la notificación") }
+  })
+
+  app.post("/api/novedades/canal/editar", async (req, res) => {
+    try {
+      const { id, name, description, picture, removePicture } = req.body || {}
+      await needRole(id, "admin"); const c = conn(), done = []
+      if (name !== undefined) { const n = String(name).trim().slice(0, 100); if (!n) return res.json({ ok: false, error: "El nombre no puede quedar vacío" }); await c.newsletterUpdateName(id, n); done.push("nombre") }
+      if (description !== undefined) { await c.newsletterUpdateDescription(id, String(description).slice(0, 2048)); done.push("descripción") }
+      if (removePicture) { await c.newsletterRemovePicture(id); done.push("foto") }
+      else if (picture) {
+        if (!/^data:image\/(jpeg|png|webp);base64,/.test(String(picture))) return res.json({ ok: false, error: "Formato de imagen no válido" })
+        const buf = Buffer.from(String(picture).split(",")[1], "base64"); if (buf.length > 5 * 1024 * 1024) return res.json({ ok: false, error: "La imagen supera los 5 MB" })
+        await c.newsletterUpdatePicture(id, buf); done.push("foto")
+      }
+      try { const m = await metaFresh(id); remember(id, { name: m.name || "", picture: pic(m) || "", subscribers: m.subscribers }) } catch {}
+      io.emit("novedades_canal", { id }); res.json({ ok: true, done })
+    } catch (e) { fail(res, e, "No se pudo guardar el cambio") }
+  })
+
+  app.post("/api/novedades/canal/transferir", async (req, res) => {
+    try {
+      const { id, to, confirm } = req.body || {}, m = await needRole(id, "owner")
+      if (String(confirm || "").trim() !== String(m.name || "").trim()) return res.json({ ok: false, error: "Escribe el nombre exacto del canal para confirmar" })
+      if (!/@(s\.whatsapp\.net|lid)$/.test(String(to || ""))) return res.json({ ok: false, error: "Elige un contacto válido" })
+      if (typeof conn().newsletterChangeOwner !== "function") return res.json({ ok: false, error: "Esta versión de Baileys no permite transferir la propiedad" })
+      await conn().newsletterChangeOwner(id, to); io.emit("novedades_canal", { id }); res.json({ ok: true })
+    } catch (e) { fail(res, e, "No se pudo transferir la propiedad") }
+  })
+
+  app.post("/api/novedades/canal/eliminar", async (req, res) => {
+    try {
+      const { id, confirm } = req.body || {}, m = await needRole(id, "owner")
+      if (String(confirm || "").trim() !== String(m.name || "").trim()) return res.json({ ok: false, error: "Escribe el nombre exacto del canal para confirmar" })
+      if (typeof conn().newsletterDelete !== "function") return res.json({ ok: false, error: "Esta versión de Baileys no permite eliminar canales" })
+      await conn().newsletterDelete(id); delete canales.followed[id]; save(F_CH, canales); delete cstats[id]; saveStatsSoon()
+      try { db.deleteChat?.(id) } catch {}
+      io.emit("novedades_canal", { id }); res.json({ ok: true })
+    } catch (e) { fail(res, e, "No se pudo eliminar el canal") }
+  })
+
+  // Publicar texto como administrador (la subida de fotos/vídeos a canales no se admite desde el panel)
+  app.post("/api/novedades/canal/publicar", async (req, res) => {
+    try {
+      const { id, text } = req.body || {}, t = String(text || "").trim().slice(0, 4000)
+      await needRole(id, "admin"); if (!t) return res.json({ ok: false, error: "Escribe algo para publicar" })
+      const bot = getBot(); if (!bot?.sendToWhatsApp) return res.json({ ok: false, error: "El bot no está conectado" })
+      const sent = await bot.sendToWhatsApp(id, t, null, null, null)
+      const message = { type: "text", content: t, fromMe: true, senderName: "Tú", senderId: "me", timestamp: Date.now(), waMessageKey: sent?.key || null, mediaUrl: null }
+      const name = db.saveMessage(id, null, message)
+      io.to(id).emit("receive_message", message); io.emit("chat_updated", { chatId: id, name, lastMessage: message }); io.emit("novedades_canal", { id })
+      res.json({ ok: true })
+    } catch (e) { fail(res, e, "No se pudo publicar") }
   })
 
   app.post("/api/novedades/canales/seguir", async (req, res) => {
