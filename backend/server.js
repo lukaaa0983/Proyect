@@ -35,14 +35,24 @@ const LOGIN_HTML = "<!DOCTYPE html><html><head><meta charset=\"UTF-8\"><meta nam
 const PASS_FILE = path.join(__dirname, "data/pass.txt")
 const panelPass = () => { try { return fs.readFileSync(PASS_FILE, "utf8").trim() } catch { return "" } }
 const tokenOf = p => nodeCrypto.createHash("sha256").update("pg:" + p).digest("hex")
-const isLocal = a => ["127.0.0.1", "::1", "::ffff:127.0.0.1"].includes(a)
 const cookieTok = c => (String(c || "").match(/(?:^|;\s*)pg_token=([a-f0-9]+)/) || [])[1]
+
+io.use((socket, next) => {
+  const pass = panelPass()
+  if (!pass) return next(new Error("Panel sin contraseña configurada"))
+  if (cookieTok(socket.request.headers.cookie) !== tokenOf(pass)) {
+    return next(new Error("No autorizado"))
+  }
+  next()
+})
+
 app.use((req, res, next) => {
   const pass = panelPass()
-  if (!pass || isLocal(req.socket.remoteAddress) || cookieTok(req.headers.cookie) === tokenOf(pass)) return next()
+  if (!pass) return res.status(503).json({ error: "Panel sin contraseña configurada" })
+  if (cookieTok(req.headers.cookie) === tokenOf(pass)) return next()
   if (req.path === "/login" && req.method === "POST") {
     const done = body => {
-      if ((body?.pass || "") === pass) { res.setHeader("Set-Cookie", "pg_token=" + tokenOf(pass) + "; Path=/; HttpOnly; SameSite=Lax; Max-Age=31536000"); return res.json({ ok: true }) }
+      if (pass && (body?.pass || "") === pass) { res.setHeader("Set-Cookie", "pg_token=" + tokenOf(pass) + "; Path=/; HttpOnly; SameSite=Lax; Max-Age=31536000"); return res.json({ ok: true }) }
       res.status(401).json({ ok: false })
     }
     if (req.body !== undefined) return done(req.body)
@@ -560,11 +570,7 @@ app.post("/api/group-photo", async (req, res) => {
   } catch (e) { res.json({ ok: false, error: e?.message || "Error" }) }
 })
 
-io.use((socket, next) => {
-  const pass = panelPass()
-  if (!pass || isLocal(socket.handshake.address) || cookieTok(socket.handshake.headers.cookie) === tokenOf(pass)) return next()
-  next(new Error("unauthorized"))
-})
+
 
 function localOut(chatId, content, sent) {
   const message = { type: "text", content, fromMe: true, senderName: "Tú", timestamp: Date.now(), waMessageKey: sent?.key || null, mediaUrl: null, replyTo: null }
