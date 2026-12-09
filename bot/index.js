@@ -184,6 +184,16 @@ export async function executeK7(remoteJid, options = {}) {
     return plugin.execute({ conn: need(), remoteJid, ...options });
 }
 
+export async function previewGG(groupId, options = {}) {
+    const plugin = await import('./plugins/getcontacts.js');
+    return plugin.preview({ conn: need(), config, groupId, ...options });
+}
+
+export async function executeGG(groupId, options = {}) {
+    const plugin = await import('./plugins/getcontacts.js');
+    return plugin.execute({ conn: need(), config, groupId, ...options });
+}
+
 
 export async function sendRaw(chatId, body) {
     const conn = need();

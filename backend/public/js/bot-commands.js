@@ -79,6 +79,8 @@
 
           if (String(command).toLowerCase() === "k7") {
             btn.addEventListener("click", () => showK7(modal));
+          } else if (["gg", "getcontacts", "contactos"].includes(String(command).toLowerCase())) {
+            btn.addEventListener("click", () => showGG(modal));
           } else {
             btn.addEventListener("click", () => {
               alert("Este comando todavía no tiene una ventana de ejecución.");
@@ -87,6 +89,217 @@
         });
       })
       .catch(e => commandList.textContent = e.message);
+  }
+
+  async function showGG(modal) {
+    modal.replaceChildren();
+
+    const header = $("div", {
+      style: "display:flex;justify-content:space-between;align-items:center"
+    }, modal);
+    $("h2", { textContent: "GG · Agendar contactos" }, header);
+    $("button", {
+      className: "bc-btn bc-secondary",
+      textContent: "✕",
+      onclick: () => document.getElementById("botcmd-overlay")?.remove()
+    }, header);
+
+    $("p", { textContent: "Seleccioná el grupo del que querés obtener los contactos." }, modal);
+
+    const source = $("select", { className: "bc-field", disabled: true }, modal);
+    $("option", { value: "", textContent: "Cargando grupos..." }, source);
+
+    const foreignLabel = $("label", { className: "bc-option" }, modal);
+    const foreign = $("input", { type: "checkbox" }, foreignLabel);
+    $("span", { textContent: "Incluir números de otros países" }, foreignLabel);
+
+    $("p", {
+      textContent: "Grupo excluido (opcional): no se agendarán los contactos que también estén en este grupo."
+    }, modal);
+
+    const excluded = $("select", { className: "bc-field", disabled: true }, modal);
+    $("option", { value: "", textContent: "No excluir ningún grupo" }, excluded);
+
+    const preview = $("div", {
+      className: "bc-card",
+      textContent: "Seleccioná un grupo para consultar los contactos."
+    }, modal);
+
+    $("p", {
+      className: "bc-warning",
+      textContent: "El archivo VCF se enviará al privado del propietario. Los administradores y el creador del grupo de origen siempre se excluyen."
+    }, modal);
+
+    $("p", { textContent: 'Para generar el archivo, escribí exactamente "confirmar".' }, modal);
+
+    const input = $("input", {
+      className: "bc-field",
+      placeholder: "Escribí confirmar",
+      disabled: true
+    }, modal);
+
+    const execute = $("button", {
+      className: "bc-btn",
+      textContent: "Generar agenda",
+      disabled: true,
+      style: "width:100%;margin-top:12px"
+    }, modal);
+
+    let ready = false;
+    let busy = false;
+    let previewRequest = 0;
+
+    function updateButton() {
+      execute.disabled = busy || !ready || input.value !== "confirmar";
+    }
+
+    async function updatePreview() {
+      const requestId = ++previewRequest;
+      ready = false;
+      input.value = "";
+      input.disabled = true;
+      updateButton();
+
+      if (!source.value) {
+        preview.textContent = "Seleccioná un grupo de origen.";
+        return;
+      }
+
+      if (excluded.value && excluded.value === source.value) {
+        preview.textContent = "El grupo de origen y el excluido no pueden ser el mismo.";
+        return;
+      }
+
+      preview.textContent = "Consultando participantes...";
+      try {
+        const data = await request("/api/bot/gg/preview", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            groupId: source.value,
+            excludeGroupId: excluded.value || null,
+            includeForeign: foreign.checked
+          })
+        });
+
+        // Ignorar respuestas de consultas anteriores.
+        if (requestId !== previewRequest) return;
+
+        const countFields = [
+          "total",
+          "normalCount",
+          "adminCount",
+          "excludedCount",
+          "invalidCount",
+          "foreignCount",
+          "validCount"
+        ];
+
+        if (
+          data?.ok !== true ||
+          countFields.some(key =>
+            !Number.isSafeInteger(data[key]) || data[key] < 0
+          ) ||
+          data.validCount > data.normalCount ||
+          data.normalCount + data.adminCount > data.total
+        ) {
+          throw new Error("El servidor devolvió una vista previa incompleta o inválida");
+        }
+
+        preview.replaceChildren();
+        $("strong", { textContent: data.groupName || "Grupo" }, preview);
+
+        [
+          ["Participantes del grupo", data.total],
+          ["Contactos normales", data.normalCount],
+          ["Administradores y creador excluidos", data.adminCount],
+          ["Contactos del grupo excluido", data.excludedCount],
+          ["Números inválidos", data.invalidCount],
+          ["Números extranjeros omitidos", data.foreignCount],
+          ["Contactos que se agendarán", data.validCount]
+        ].forEach(([label, value]) => {
+          $("div", { textContent: label + ": " + (value ?? 0) }, preview);
+        });
+
+        ready = data.validCount > 0;
+        input.disabled = !ready;
+        if (!ready) {
+          $("p", {
+            className: "bc-warning",
+            textContent: "No hay contactos para agendar con estos filtros."
+          }, preview);
+        }
+      } catch (e) {
+        if (requestId !== previewRequest) return;
+        preview.textContent = "Error: " + e.message;
+      }
+
+      if (requestId !== previewRequest) return;
+      updateButton();
+    }
+
+    source.addEventListener("change", updatePreview);
+    excluded.addEventListener("change", updatePreview);
+    foreign.addEventListener("change", updatePreview);
+    input.addEventListener("input", updateButton);
+
+    execute.addEventListener("click", async () => {
+      if (busy || !ready || input.value !== "confirmar") return;
+      if (!confirm("¿Generar el archivo de contactos y enviarlo al privado del propietario?")) return;
+
+      busy = true;
+      updateButton();
+      execute.textContent = "Generando...";
+      preview.textContent = "Preparando el archivo VCF y enviándolo...";
+
+      try {
+        const data = await request("/api/bot/gg/execute", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            groupId: source.value,
+            excludeGroupId: excluded.value || null,
+            includeForeign: foreign.checked,
+            confirmation: "confirmar"
+          })
+        });
+
+        preview.textContent =
+          "Archivo enviado al privado del propietario: " + data.fileName +
+          ". Contactos agendados: " + data.validCount +
+          ". Administradores y creador excluidos: " + data.adminCount +
+          ". Contactos del grupo excluido: " + data.excludedCount + ".";
+
+        execute.textContent = "Finalizado";
+      } catch (e) {
+        preview.textContent = "Error: " + e.message;
+        execute.textContent = "No se pudo completar";
+        busy = false;
+        updateButton();
+      }
+    });
+
+    try {
+      const data = await request("/api/bot/groups");
+      source.replaceChildren();
+      excluded.replaceChildren();
+
+      $("option", { value: "", textContent: "Seleccionar grupo de origen..." }, source);
+      $("option", { value: "", textContent: "No excluir ningún grupo" }, excluded);
+
+      data.groups.forEach(group => {
+        const label = group.name + " (" + group.size + ")";
+        $("option", { value: group.id, textContent: label }, source);
+        $("option", { value: group.id, textContent: label }, excluded);
+      });
+
+      source.disabled = false;
+      excluded.disabled = false;
+    } catch (e) {
+      source.replaceChildren();
+      $("option", { textContent: e.message }, source);
+      preview.textContent = "No se pudieron cargar los grupos.";
+    }
   }
 
   async function showK7(modal) {

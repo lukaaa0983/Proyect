@@ -884,6 +884,52 @@ app.post("/api/bot/k7/execute", async (req, res) => {
   }
 });
 
+app.post("/api/bot/gg/preview", async (req, res) => {
+  try {
+    const { groupId, excludeGroupId, includeForeign } = req.body || {};
+    await validateK7Group(groupId);
+    if (excludeGroupId) await validateK7Group(excludeGroupId);
+
+    if (!botModule?.previewGG) {
+      return res.status(503).json({ ok: false, error: "La función GG no está disponible" });
+    }
+
+    const result = await botModule.previewGG(groupId, {
+      excludeGroupId: excludeGroupId || null,
+      includeForeign: includeForeign === true
+    });
+    res.json(result);
+  } catch (error) {
+    res.status(400).json({ ok: false, error: error.message || "No se pudo preparar GG" });
+  }
+});
+
+app.post("/api/bot/gg/execute", async (req, res) => {
+  try {
+    const { groupId, excludeGroupId, includeForeign, confirmation } = req.body || {};
+
+    if (confirmation !== "confirmar") {
+      return res.status(400).json({ ok: false, error: 'Debés escribir exactamente "confirmar"' });
+    }
+
+    await validateK7Group(groupId);
+    if (excludeGroupId) await validateK7Group(excludeGroupId);
+
+    if (!botModule?.executeGG) {
+      return res.status(503).json({ ok: false, error: "La función GG no está disponible" });
+    }
+
+    const result = await botModule.executeGG(groupId, {
+      excludeGroupId: excludeGroupId || null,
+      includeForeign: includeForeign === true
+    });
+    res.json(result);
+  } catch (error) {
+    console.error("[API GG]", error);
+    res.status(400).json({ ok: false, error: error.message || "No se pudo ejecutar GG" });
+  }
+});
+
 app.get("/status",       (req, res) => res.json({
   status: "ok",
   chats:  db.countChats(),
