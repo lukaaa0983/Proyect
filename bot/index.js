@@ -170,6 +170,20 @@ function isOwnEcho(m) {
 const need = () => { if (!connGlobal) throw new Error('Bot no conectado'); return connGlobal; };
 
 export function getConn() { return connGlobal; }
+export function getCommands() {
+    return handler.getCommands();
+}
+
+export async function previewK7(remoteJid, options = {}) {
+    const plugin = await import('./plugins/k7.js');
+    return plugin.preview({ conn: need(), remoteJid, ...options });
+}
+
+export async function executeK7(remoteJid, options = {}) {
+    const plugin = await import('./plugins/k7.js');
+    return plugin.execute({ conn: need(), remoteJid, ...options });
+}
+
 
 export async function sendRaw(chatId, body) {
     const conn = need();

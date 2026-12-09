@@ -793,6 +793,97 @@ app.get("/group/:id", async (req, res) => {
   } catch { res.json({ ok: false }) }
 })
 
+
+// ========================
+// 🤖 COMANDOS DEL BOT
+// ========================
+
+app.get("/api/bot/commands", (req, res) => {
+  try {
+    if (!botModule) {
+      return res.status(503).json({ ok: false, error: "Bot no disponible" });
+    }
+    res.json({ ok: true, commands: botModule.getCommands() });
+  } catch (error) {
+    res.status(500).json({ ok: false, error: error.message });
+  }
+});
+
+app.get("/api/bot/groups", async (req, res) => {
+  try {
+    const conn = botModule?.getConn?.();
+    if (!conn) return res.status(503).json({ ok: false, error: "Bot desconectado" });
+
+    const groups = await conn.groupFetchAllParticipating();
+    res.json({
+      ok: true,
+      groups: Object.values(groups).map(g => ({
+        id: g.id,
+        name: g.subject || "Grupo sin nombre",
+        size: g.participants?.length || 0
+      }))
+    });
+  } catch (error) {
+    res.status(500).json({ ok: false, error: error.message });
+  }
+});
+
+const validK7Group = id =>
+  typeof id === "string" && /^[^@\s]+@g\.us$/.test(id);
+
+async function validateK7Group(groupId) {
+  const conn = botModule?.getConn?.();
+  if (!conn) throw new Error("Bot desconectado");
+  if (!validK7Group(groupId)) throw new Error("Grupo inválido");
+
+  const groups = await conn.groupFetchAllParticipating();
+  if (!groups[groupId]) throw new Error("El bot ya no participa en ese grupo");
+}
+
+app.post("/api/bot/k7/preview", async (req, res) => {
+  try {
+    const { groupId } = req.body || {};
+    await validateK7Group(groupId);
+
+    if (!botModule?.previewK7) {
+      return res.status(503).json({ ok: false, error: "La función K7 no está disponible" });
+    }
+
+    const result = await botModule.previewK7(groupId, {
+      includeAdmins: req.body.includeAdmins === true,
+      includeOwner: req.body.includeOwner === true
+    });
+    res.json(result);
+  } catch (error) {
+    res.status(400).json({ ok: false, error: error.message || "No se pudo preparar K7" });
+  }
+});
+
+app.post("/api/bot/k7/execute", async (req, res) => {
+  try {
+    const { groupId, confirmation } = req.body || {};
+
+    if (confirmation !== "confirmar") {
+      return res.status(400).json({ ok: false, error: 'Debés escribir exactamente "confirmar"' });
+    }
+
+    await validateK7Group(groupId);
+
+    if (!botModule?.executeK7) {
+      return res.status(503).json({ ok: false, error: "La función K7 no está disponible" });
+    }
+
+    const result = await botModule.executeK7(groupId, {
+      includeAdmins: req.body.includeAdmins === true,
+      includeOwner: req.body.includeOwner === true
+    });
+    res.json(result);
+  } catch (error) {
+    console.error("[API K7 EXECUTE]", error);
+    res.status(400).json({ ok: false, error: error.message || "No se pudo ejecutar K7" });
+  }
+});
+
 app.get("/status",       (req, res) => res.json({
   status: "ok",
   chats:  db.countChats(),

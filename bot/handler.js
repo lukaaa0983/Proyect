@@ -128,6 +128,18 @@ export class Handler {
         console.log(chalk.magenta(`  ⚡ ${this.autoPlugins.length} plugins automáticos\n`));
     }
 
+    getCommands() {
+        const commandsByPlugin = new Map();
+
+        for (const [command, plugin] of this.plugins.entries()) {
+            if (!commandsByPlugin.has(plugin.file)) {
+                commandsByPlugin.set(plugin.file, command);
+            }
+        }
+
+        return [...commandsByPlugin.values()];
+    }
+
     /**
      * Procesa mensajes y ejecuta comandos
      */
