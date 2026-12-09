@@ -36,6 +36,20 @@ const PASS_FILE = path.join(__dirname, "data/pass.txt")
 const panelPass = () => { try { return fs.readFileSync(PASS_FILE, "utf8").trim() } catch { return "" } }
 const tokenOf = p => nodeCrypto.createHash("sha256").update("pg:" + p).digest("hex")
 const cookieTok = c => (String(c || "").match(/(?:^|;\s*)pg_token=([a-f0-9]+)/) || [])[1]
+const BOT_TOKEN_FILE = path.join(__dirname, "data/bot-token.txt")
+fs.mkdirSync(path.dirname(BOT_TOKEN_FILE), { recursive: true })
+if (!fs.existsSync(BOT_TOKEN_FILE)) {
+  fs.writeFileSync(BOT_TOKEN_FILE, nodeCrypto.randomBytes(32).toString("hex"), { mode: 0o600 })
+}
+const validBotToken = value => {
+  try {
+    const expected = Buffer.from(fs.readFileSync(BOT_TOKEN_FILE, "utf8").trim())
+    const received = Buffer.from(String(value || ""))
+    return expected.length === received.length && nodeCrypto.timingSafeEqual(expected, received)
+  } catch {
+    return false
+  }
+}
 
 io.use((socket, next) => {
   const pass = panelPass()
@@ -47,6 +61,7 @@ io.use((socket, next) => {
 })
 
 app.use((req, res, next) => {
+  if (req.method === "POST" && req.path === "/message" && validBotToken(req.headers["x-pg-bot-token"])) return next()
   const pass = panelPass()
   if (!pass) return res.status(503).json({ error: "Panel sin contraseña configurada" })
   if (cookieTok(req.headers.cookie) === tokenOf(pass)) return next()
@@ -235,7 +250,11 @@ app.post("/message", (req, res) => {
         const updated = db.updateMessage(from, waMessageKey.id, x => {
           if (!x.mediaUrl) x.mediaUrl = message.mediaUrl
           if (!x.content && msgContent) x.content = msgContent
-          if (isViewOnce) x.isViewOnce = true
+          if (isViewOnce) {
+            x.isViewOnce = true
+            x.revoked = false
+            x.originalContent = ""
+          }
         })
         if (updated) io.to(from).emit("message_updated", { chatId: from, msg: updated })
       }

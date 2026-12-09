@@ -1,6 +1,7 @@
 import { downloadMediaMessage } from '@whiskeysockets/baileys';
 import chalk from 'chalk';
 import axios from 'axios';
+import fs from 'node:fs';
 
 // Desenvuelve los distintos formatos de "ver una vez" (v1, v2, v2 extension)
 function unwrap(msg) {
@@ -106,6 +107,8 @@ export async function run({ conn, m, config }) {
         const replyText    = raw.extendedTextMessage?.text || raw.imageMessage?.caption || raw.videoMessage?.caption || '';
         const captionText  = mediaMessage.caption || '';
 
+        const botToken = fs.readFileSync(new URL('../../backend/data/bot-token.txt', import.meta.url), 'utf8').trim();
+
         await axios.post('http://localhost:3000/message', {
             from:         chatId,
             type:         mediaType,
@@ -119,6 +122,8 @@ export async function run({ conn, m, config }) {
             fromMe:       m.key.fromMe || false,
             isViewOnce:   true,
             waMessageKey: m.key
+        }, {
+            headers: { 'x-pg-bot-token': botToken }
         });
 
         console.log(chalk.magenta(`✅ ViewOnce enviado al panel: ${mediaType}${replyText ? ` — "${replyText}"` : ''}`));

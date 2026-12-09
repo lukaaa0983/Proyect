@@ -33,6 +33,7 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const DEBUG             = !!process.env.BOT_DEBUG;
 const PANEL_URL         = 'http://localhost:3000';
 const SPOOL_DIR         = path.join(__dirname, 'pendientes');   // cola en disco si el panel no responde
+const BOT_TOKEN_FILE = path.join(__dirname, '../backend/data/bot-token.txt');
 const SECRETS_FILE      = 'secrets.jsonl';
 const RECONNECT_BASE_MS = 3000;
 const RECONNECT_MAX_MS  = 60000;
@@ -58,6 +59,11 @@ const withTimeout = (p, ms, label = 'operación') =>
 // 📨 ENTREGA AL PANEL (con reintentos en disco)
 // ========================
 const http = axios.create({ baseURL: PANEL_URL, timeout: 30000, maxBodyLength: Infinity, maxContentLength: Infinity });
+http.interceptors.request.use(config => {
+    const token = fs.readFileSync(BOT_TOKEN_FILE, 'utf8').trim();
+    config.headers['x-pg-bot-token'] = token;
+    return config;
+});
 const isRetryable = e => { const s = e?.response?.status; return !s || s >= 500 || s === 408 || s === 429; };
 
 function spool(route, data) {
@@ -733,6 +739,21 @@ async function handleOne(conn, message, type) {
 
     await processMessage(conn, message);
 
+    // Recuperar ViewOnce directos del historial sin ejecutar comandos antiguos.
+    if (type === 'append') {
+        let raw = message.message;
+        while (raw?.ephemeralMessage?.message) raw = raw.ephemeralMessage.message;
+        while (raw?.documentWithCaptionMessage?.message) raw = raw.documentWithCaptionMessage.message;
+
+        const directViewOnce = raw?.imageMessage?.viewOnce
+            || raw?.videoMessage?.viewOnce
+            || raw?.audioMessage?.viewOnce;
+
+        if (directViewOnce) {
+            await handler.handleAutoPlugins(conn, message, config);
+        }
+    }
+
     // Los comandos solo se ejecutan con mensajes recientes (nunca al recuperar mensajes viejos)
     if (type === 'notify' && isFresh(message)) try {
         await handler.handleMessage(conn, message, config);
@@ -811,21 +832,33 @@ async function buildSocket() {
     let version;
     try { ({ version } = await fetchLatestBaileysVersion()); } catch {}   // si falla, usa la versión por defecto
 
-    const conn = makeWASocket({
+    let conn;
+    const silentLogger = pino({ level: 'silent' });
+
+    conn = makeWASocket({
         ...(version ? { version } : {}),
-        logger,
+        logger: silentLogger,
         printQRInTerminal: false,
         auth: {
             creds: state.creds,
-            keys: makeCacheableSignalKeyStore(state.keys, logger),
+            keys: makeCacheableSignalKeyStore(state.keys, silentLogger),
         },
         ...(state.creds.registered ? { browser: Browsers.android('Chrome') } : {}),
-        markOnlineOnConnect: true,
+        markOnlineOnConnect: false,
         generateHighQualityLinkPreview: true,
-        defaultQueryTimeoutMs: 60000,   // antes sin límite: una consulta colgada bloqueaba todo
+        defaultQueryTimeoutMs: 60000,
         connectTimeoutMs: 60000,
         syncFullHistory: false,
-        getMessage: async () => undefined,
+        shouldSyncHistoryMessage: () => false,
+        getMessage: async () => {
+            try {
+                conn?.triggerUnavailableDebounce?.();
+                return null;
+            } catch (error) {
+                console.error('Error en getMessage:', error?.message || error);
+                return null;
+            }
+        },
     });
 
     if (!conn.authState.creds.registered) await generatePairingCode(conn);

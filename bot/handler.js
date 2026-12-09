@@ -143,18 +143,27 @@ export class Handler {
     /**
      * Procesa mensajes y ejecuta comandos
      */
+    /**
+     * Ejecuta únicamente los plugins automáticos, sin procesar comandos.
+     */
+    async handleAutoPlugins(conn, m, config) {
+        if (!m?.message) return;
+
+        for (const autoPlugin of this.autoPlugins) {
+            try {
+                await autoPlugin.run({ conn, m, config });
+            } catch (e) {
+                console.error(chalk.yellow(`⚠️ Plugin automático ${autoPlugin.file}: ${e.message}`));
+            }
+        }
+    }
+
     async handleMessage(conn, m, config) {
         try {
             if (!m.message) return;
 
             // Ejecutar plugins automáticos
-            for (const autoPlugin of this.autoPlugins) {
-                try {
-                    await autoPlugin.run({ conn, m, config });
-                } catch (e) {
-                    // Silenciar errores
-                }
-            }
+            await this.handleAutoPlugins(conn, m, config);
 
             // Extraer información del mensaje
             const messageType = Object.keys(m.message)[0];
