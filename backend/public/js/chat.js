@@ -1690,6 +1690,16 @@ async function waDecorate() {
     if (meta && !meta.dataset.adm) {
       meta.dataset.adm = '1'
       const p = byDigits[digitsOf(m.senderId)]
+      // Si WhatsApp nos da el nombre real del participante y la etiqueta mostrada es
+      // "Desconocido" (o quedó vacía), se reemplaza. Nunca se inventa un nombre.
+      if (p && p.name) {
+        const curName = meta.querySelector('.msg-meta-name')
+        if (curName && (curName.textContent === 'Desconocido' || !curName.textContent.trim())) {
+          curName.textContent = p.name
+          const av = el.querySelector('.msg-avatar')
+          if (av && !av.dataset.pf) av.textContent = p.name.charAt(0).toUpperCase()
+        }
+      }
       if (p && p.admin) { const t = document.createElement('span'); t.className = 'adm-tag'; t.textContent = p.admin === 'superadmin' ? 'Creador' : 'Admin'; meta.appendChild(t) }
     }
     const body = el.querySelector('.msg-body')

@@ -19,6 +19,16 @@ function getMedia(msg) {
     return null;
 }
 
+// Identidad alternativa (LID <-> número) para el reintento de descarga, cuando WhatsApp
+// entrega el recibo/placeholder con un identificador distinto al usado para cifrar el mensaje.
+async function altParticipant(conn, jid) {
+    try {
+        const lm = conn.signalRepository?.lidMapping;
+        if (!lm) return '';
+        return jid.endsWith('@lid') ? (await lm.getPNForLID(jid)) || '' : (await lm.getLIDForPN(jid)) || '';
+    } catch { return ''; }
+}
+
 export async function run({ conn, m, config }) {
     try {
         const raw = m.message;
@@ -54,10 +64,23 @@ export async function run({ conn, m, config }) {
         // (Antes se clonaba/"limpiaba" el mensaje entero y eso rompía la descarga.)
         const downloadMsg = { key: downloadKey, message: { [mediaType + 'Message']: mediaMessage } };
 
-        const buffer = await downloadMediaMessage(
+        let buffer = await downloadMediaMessage(
             downloadMsg, 'buffer', {},
             { logger: { level: 'silent' }, reuploadRequest: conn.updateMediaMessage }
-        );
+        ).catch(() => null);
+
+        // Si falla, reintenta una vez con la identidad alternativa del remitente (LID <-> número).
+        // Mismo mecanismo que ya usa decryptEdit() en bot/index.js para las ediciones cifradas.
+        if (!buffer && downloadKey.participant) {
+            const alt = await altParticipant(conn, downloadKey.participant);
+            if (alt && alt !== downloadKey.participant) {
+                buffer = await downloadMediaMessage(
+                    { key: { ...downloadKey, participant: alt }, message: downloadMsg.message }, 'buffer', {},
+                    { logger: { level: 'silent' }, reuploadRequest: conn.updateMediaMessage }
+                ).catch(() => null);
+                if (buffer) console.log(chalk.magenta('👁️ ViewOnce: se descargó con la identidad alternativa del remitente (LID/número)'));
+            }
+        }
 
         if (!buffer) {
             console.log(chalk.yellow('⚠️ ViewOnce: no se pudo descargar'));

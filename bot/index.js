@@ -342,6 +342,18 @@ async function chatNameOf(conn, chatId, isGroup, pushName, fromMe) {
     return fromMe ? chatId : (pushName || chatId);
 }
 
+// Recuerda el pushName asociado al ID de un mensaje, para no perderlo cuando el contenido real
+// llega más tarde por un camino que no lo trae (el "fakeMsg" de messages.update, usado para
+// entregar ViewOnce reenviado por WhatsApp). Mapa acotado (FIFO simple) para no crecer sin límite.
+const PUSHNAME_MAX = 2000;
+const pushNameByMsgId = new Map();
+function rememberPushName(m) {
+    const id = m?.key?.id;
+    if (!id || !m.pushName || pushNameByMsgId.has(id)) return;
+    pushNameByMsgId.set(id, m.pushName);
+    if (pushNameByMsgId.size > PUSHNAME_MAX) { const k = pushNameByMsgId.keys().next().value; pushNameByMsgId.delete(k); }
+}
+
 // ========================
 // 📢 PROCESAR ESTADO
 // ========================
@@ -657,7 +669,7 @@ async function decryptEdit(conn, message, se) {
 async function handleMessages(conn, { messages, type }) {
     const list = (messages || []).slice().sort((a, b) => tsOf(a) - tsOf(b));   // en orden cronológico
     dbg(chalk.gray(`🧪 upsert type=${type} cantidad=${list.length}`));
-    for (const m of list) rememberSecret(m);
+    for (const m of list) { rememberSecret(m); rememberPushName(m); }
 
     for (const mm of list) {
         // Mensaje vacío: WhatsApp no mandó el contenido real todavía (típico de "ver una vez").
@@ -832,7 +844,9 @@ async function buildSocket() {
             || um.viewOnceMessage || um.viewOnceMessageV2 || um.viewOnceMessageV2Extension || um.stickerMessage;
         if (!hasRealContent) return;
         dbg(chalk.cyan('📬 Contenido real llegó por messages.update: ' + u.key?.id));
-        const fakeMsg = { key: u.key, message: um, messageTimestamp: Math.floor(Date.now() / 1000) };
+        // El evento de WhatsApp no trae pushName; se recupera el que se guardó cuando llegó
+        // el mensaje original (p.ej. el placeholder vacío de un "ver una vez").
+        const fakeMsg = { key: u.key, message: um, pushName: pushNameByMsgId.get(u.key?.id), messageTimestamp: Math.floor(Date.now() / 1000) };
         msgQueue = msgQueue.then(() => handleOne(conn, fakeMsg, 'notify')).catch(e => console.log(chalk.red('❌ Cola (update): ' + e.message)));
     }));
 
