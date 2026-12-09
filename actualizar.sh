@@ -19,6 +19,34 @@ fail() {
 git rev-parse --is-inside-work-tree >/dev/null 2>&1 ||
   fail "No se encontró el repositorio Git."
 
+# Actualizar este mismo script si GitHub tiene una versión más nueva.
+echo "Comprobando actualizador en GitHub..."
+LOCAL_HEAD="$(git rev-parse HEAD)"
+git fetch origin main || fail "No se pudo consultar GitHub."
+REMOTE_HEAD="$(git rev-parse origin/main)"
+
+if [ "$LOCAL_HEAD" != "$REMOTE_HEAD" ]; then
+  TEMP_UPDATER="$(mktemp)" || fail "No se pudo crear archivo temporal."
+
+  if ! git show origin/main:actualizar.sh > "$TEMP_UPDATER"; then
+    rm -f "$TEMP_UPDATER"
+    fail "No se pudo descargar el actualizador de GitHub."
+  fi
+
+  if ! cmp -s "$TEMP_UPDATER" "$ROOT/actualizar.sh"; then
+    cp "$TEMP_UPDATER" "$ROOT/actualizar.sh" || {
+      rm -f "$TEMP_UPDATER"
+      fail "No se pudo reemplazar el actualizador."
+    }
+    chmod +x "$ROOT/actualizar.sh"
+    rm -f "$TEMP_UPDATER"
+    echo "Actualizador renovado. Reiniciando..."
+    exec bash "$ROOT/actualizar.sh" "$@"
+  fi
+
+  rm -f "$TEMP_UPDATER"
+fi
+
 command -v node >/dev/null || fail "Node.js no está instalado."
 command -v npm >/dev/null || fail "npm no está instalado."
 
@@ -41,7 +69,8 @@ echo "Revisando cambios locales..."
 
 if ! git diff --quiet HEAD -- . \
   ':(exclude)bot/config.js' \
-  ':(exclude)prueba-escritura.txt'; then
+  ':(exclude)prueba-escritura.txt' \
+  ':(exclude)actualizar.sh'; then
   git status --short
   fail "Hay cambios locales en otros archivos."
 fi
