@@ -76,7 +76,7 @@ if ! git diff --quiet HEAD -- . \
 fi
 
 UNTRACKED="$(git ls-files --others --exclude-standard |
-  grep -Ev '^(actualizar\.sh|prueba-escritura\.txt)$' || true)"
+  grep -Ev '^(actualizar\.sh|prueba-escritura\.txt|cambios\.patch)$' || true)"
 
 [ -z "$UNTRACKED" ] || {
   echo "$UNTRACKED"
@@ -121,15 +121,14 @@ fi
 git merge-base --is-ancestor "$OLD_HEAD" "$REMOTE_HEAD" ||
   fail "La actualización no es un avance seguro."
 
-git cat-file -e "$REMOTE_HEAD:bot/config.js" ||
-  fail "La actualización elimina bot/config.js."
-
 CHANGED="$(git diff --name-only "$OLD_HEAD" "$REMOTE_HEAD")"
 
 echo ""
 echo "Protegiendo configuración personal..."
 
-git restore --source=HEAD --staged --worktree -- bot/config.js
+if git ls-tree -r --name-only HEAD -- bot/config.js | grep -qx 'bot/config.js'; then
+  git restore --source=HEAD --staged --worktree -- bot/config.js
+fi
 
 echo "Aplicando actualización..."
 
