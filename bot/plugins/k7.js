@@ -180,3 +180,4 @@ export async function run({ conn, m, remoteJid, isGroup }) {
 }
 
 export const command = ['k7'];
+console.log("[K7] ACTUALIZACION DE PRUEBA 1");
