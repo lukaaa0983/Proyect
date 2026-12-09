@@ -47,7 +47,7 @@ if ! git diff --quiet HEAD -- . \
 fi
 
 UNTRACKED="$(git ls-files --others --exclude-standard |
-  grep -v '^actualizar\.sh$' || true)"
+  grep -Ev '^(actualizar\.sh|prueba-escritura\.txt)$' || true)"
 
 [ -z "$UNTRACKED" ] || {
   echo "$UNTRACKED"
@@ -64,12 +64,18 @@ restore_config() {
     cp -p "$TEMP/config.js" bot/config.js
     RESTORED=1
   fi
+
+  if [ -f "$TEMP/prueba-escritura.txt" ]; then
+    cp -p "$TEMP/prueba-escritura.txt" prueba-escritura.txt
+  fi
+
   rm -rf "$TEMP"
 }
 
 trap restore_config EXIT
 
 cp -p bot/config.js "$TEMP/config.js"
+[ ! -f prueba-escritura.txt ] || cp -p prueba-escritura.txt "$TEMP/prueba-escritura.txt"
 
 echo ""
 echo "Consultando GitHub..."
@@ -88,10 +94,6 @@ git merge-base --is-ancestor "$OLD_HEAD" "$REMOTE_HEAD" ||
 
 git cat-file -e "$REMOTE_HEAD:bot/config.js" ||
   fail "La actualización elimina bot/config.js."
-
-if [ -n "$(git diff --name-only "$OLD_HEAD" "$REMOTE_HEAD" -- prueba-escritura.txt)" ]; then
-  fail "GitHub modificó prueba-escritura.txt. Se necesita revisión manual."
-fi
 
 CHANGED="$(git diff --name-only "$OLD_HEAD" "$REMOTE_HEAD")"
 
