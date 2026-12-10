@@ -349,10 +349,16 @@ SocketManager.onChatUpdated(({ chatId, name, lastMessage }) => {
   if (!allChats[chatId]) allChats[chatId] = { name, messages: [] }
   allChats[chatId].name = name
   allChats[chatId].messages = allChats[chatId].messages || []
-  allChats[chatId].messages.push(lastMessage)
-  if (!lastMessage.fromMe) {
-    getState(chatId).unread = (getState(chatId).unread || 0) + 1
-    persistState()
+  const msgId = lastMessage?.waMessageKey?.id || lastMessage?.key?.id
+  const exists = msgId && allChats[chatId].messages.some(m =>
+    (m?.waMessageKey?.id || m?.key?.id) === msgId
+  )
+  if (!exists) allChats[chatId].messages.push(lastMessage)
+  try {
+    const savedState = JSON.parse(localStorage.getItem('chatState') || '{}')
+    if (savedState[chatId]) chatState[chatId] = savedState[chatId]
+  } catch (error) {
+    console.error('Error sincronizando contador:', error)
   }
   renderChats()
 })

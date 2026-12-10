@@ -61,7 +61,7 @@ io.use((socket, next) => {
 })
 
 app.use((req, res, next) => {
-  if (req.method === "POST" && req.path === "/message" && validBotToken(req.headers["x-pg-bot-token"])) return next()
+  if (req.method === "POST" && (req.path === "/message" || req.path === "/presence" || req.path === "/msg-status") && validBotToken(req.headers["x-pg-bot-token"])) return next()
   const pass = panelPass()
   if (!pass) return res.status(503).json({ error: "Panel sin contraseña configurada" })
   if (cookieTok(req.headers.cookie) === tokenOf(pass)) return next()
@@ -111,7 +111,7 @@ async function loadBot() {
 // 🔌 SOCKET.IO
 // ========================
 io.on("connection", (socket) => {
-  socket.on("join_chat", (chatId) => socket.join(chatId))
+  socket.on("join_chat", (chatId) => { socket.join(chatId); console.log("[SOCKET JOIN]", socket.id, chatId) })
 
   socket.on("send_message", async (data) => {
     const { chatId, content = "", senderName, replyTo, mediaUrl, type } = data
@@ -162,7 +162,15 @@ io.on("connection", (socket) => {
     }
   })
 
-  socket.on("subscribe_presence", async ({ chatId }) => { try { await botModule?.getConn?.()?.presenceSubscribe(chatId) } catch {} })
+  socket.on("subscribe_presence", async ({ chatId }) => {
+    try {
+      const conn = botModule?.getConn?.()
+      console.log("[PRESENCE SUBSCRIBE]", chatId, "conexión:", !!conn, "método:", typeof conn?.presenceSubscribe)
+      await conn?.presenceSubscribe?.(chatId)
+    } catch (e) {
+      console.log("[PRESENCE SUBSCRIBE ERROR]", e.message)
+    }
+  })
   socket.on("typing", async ({ chatId }) => { try { await botModule?.getConn?.()?.sendPresenceUpdate("composing", chatId) } catch {} })
 
   socket.on("edit_message", async ({ chatId, key, text }) => {
@@ -494,7 +502,7 @@ app.post("/api/storage/:id/purge", (req, res) => res.json({ ok: true, ...db.purg
 
 app.post("/presence", (req, res) => {
   const { chatId, list } = req.body || {}
-  if (chatId) io.to(chatId).emit("presence", { chatId, list: list || [] })
+  if (chatId) { console.log("[PRESENCE HTTP]", chatId, list); io.to(chatId).emit("presence", { chatId, list: list || [] }) }
   res.json({ success: true })
 })
 

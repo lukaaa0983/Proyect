@@ -861,6 +861,24 @@ async function buildSocket() {
         },
     });
 
+    conn.ws.on('CB:presence', (frame) => {
+        console.log('[RAW PRESENCE]', {
+            from: frame?.attrs?.from,
+            type: frame?.attrs?.type,
+            participant: frame?.attrs?.participant
+        });
+    });
+
+    conn.ws.on('CB:chatstate', (frame) => {
+        const child = Array.isArray(frame?.content) ? frame.content[0] : null;
+        console.log('[RAW CHATSTATE]', {
+            from: frame?.attrs?.from,
+            participant: frame?.attrs?.participant,
+            state: child?.tag,
+            media: child?.attrs?.media
+        });
+    });
+
     if (!conn.authState.creds.registered) await generatePairingCode(conn);
 
     conn.ev.on('connection.update', (update) => handleConnectionUpdate(conn, update));
@@ -874,10 +892,13 @@ async function buildSocket() {
         emoji:  r.reaction.text || ''
     })));
 
-    conn.ev.on('presence.update', ({ id, presences }) => post('/presence', {
-        chatId: id,
-        list: Object.entries(presences || {}).map(([jid, p]) => ({ jid, state: p.lastKnownPresence || p.lastPresence }))
-    }, { critical: false }));
+    conn.ev.on('presence.update', ({ id, presences }) => {
+        const list = Object.entries(presences || {}).map(([jid, p]) => ({ jid, state: p.lastKnownPresence || p.lastPresence }))
+        console.log('[PRESENCE BAILEYS]', id, list)
+        post('/presence', { chatId: id, list }, { critical: false }).then(ok => {
+            if (!ok) console.log('[PRESENCE ERROR] No se pudo enviar al panel')
+        })
+    });
 
     conn.ev.on('messages.update', (list) => list.forEach(u => {
         // 1) ticks de entrega

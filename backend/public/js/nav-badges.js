@@ -130,5 +130,6 @@
     if (!document.hidden) refresh()
   })
 
+  window.addEventListener('pg:chat-updated', refresh)
   setInterval(refresh, 5000)
 })()
