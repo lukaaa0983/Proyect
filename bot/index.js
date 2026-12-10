@@ -844,7 +844,7 @@ async function buildSocket() {
             keys: makeCacheableSignalKeyStore(state.keys, silentLogger),
         },
         ...(state.creds.registered ? { browser: Browsers.android('Chrome') } : {}),
-        markOnlineOnConnect: false,
+        markOnlineOnConnect: true,
         generateHighQualityLinkPreview: true,
         defaultQueryTimeoutMs: 60000,
         connectTimeoutMs: 60000,
@@ -859,24 +859,6 @@ async function buildSocket() {
                 return null;
             }
         },
-    });
-
-    conn.ws.on('CB:presence', (frame) => {
-        console.log('[RAW PRESENCE]', {
-            from: frame?.attrs?.from,
-            type: frame?.attrs?.type,
-            participant: frame?.attrs?.participant
-        });
-    });
-
-    conn.ws.on('CB:chatstate', (frame) => {
-        const child = Array.isArray(frame?.content) ? frame.content[0] : null;
-        console.log('[RAW CHATSTATE]', {
-            from: frame?.attrs?.from,
-            participant: frame?.attrs?.participant,
-            state: child?.tag,
-            media: child?.attrs?.media
-        });
     });
 
     if (!conn.authState.creds.registered) await generatePairingCode(conn);
@@ -894,10 +876,7 @@ async function buildSocket() {
 
     conn.ev.on('presence.update', ({ id, presences }) => {
         const list = Object.entries(presences || {}).map(([jid, p]) => ({ jid, state: p.lastKnownPresence || p.lastPresence }))
-        console.log('[PRESENCE BAILEYS]', id, list)
-        post('/presence', { chatId: id, list }, { critical: false }).then(ok => {
-            if (!ok) console.log('[PRESENCE ERROR] No se pudo enviar al panel')
-        })
+        post('/presence', { chatId: id, list }, { critical: false })
     });
 
     conn.ev.on('messages.update', (list) => list.forEach(u => {
