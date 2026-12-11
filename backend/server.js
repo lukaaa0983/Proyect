@@ -125,6 +125,7 @@ io.on("connection", (socket) => {
       fileName: data.fileName || null,
       senderName: senderName || "Panel",
       senderId: "panel", fromMe: true,
+      isViewOnce: type === "audio" && !!data.viewOnce,
       replyTo: replyTo || null,
       mentionedJid: Array.isArray(data.mentions) ? data.mentions.filter(j => typeof j === "string").slice(0, 50) : [],
       timestamp: Date.now()
@@ -137,7 +138,7 @@ io.on("connection", (socket) => {
 
     try {
       if (botModule?.sendToWhatsApp) {
-        const sent = await botModule.sendToWhatsApp(chatId, content, replyTo || null, mediaUrl ? { dataUrl: mediaToDataUrl(mediaUrl), type: type || "image", fileName: data.fileName, ptt: !!data.ptt } : null, data.mentions || null)
+        const sent = await botModule.sendToWhatsApp(chatId, content, replyTo || null, mediaUrl ? { dataUrl: mediaToDataUrl(mediaUrl), type: type || "image", fileName: data.fileName, ptt: !!data.ptt, viewOnce: type === "audio" && !!data.viewOnce } : null, data.mentions || null)
         if (sent?.key) { const m2 = db.setKey(chatId, message.timestamp, sent.key); if (m2) io.to(chatId).emit("message_updated", { chatId, msg: m2 }) }
       }
     } catch (e) {

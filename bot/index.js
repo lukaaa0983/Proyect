@@ -234,7 +234,7 @@ export async function sendToWhatsApp(chatId, content, replyTo = null, media = nu
             const base = path.join(os.tmpdir(), 'pg_' + Date.now());
             const out  = base + (wantOgg ? '.ogg' : '.webp');
             const args = wantOgg
-                ? ['-y', '-i', base + '.in', '-vn', '-c:a', 'libopus', '-b:a', '32k', out]
+                ? ['-y', '-i', base + '.in', '-vn', '-map_metadata', '-1', '-af', 'aresample=async=1:first_pts=0,loudnorm=I=-16:TP=-1.5:LRA=11', '-ac', '1', '-ar', '48000', '-c:a', 'libopus', '-b:a', '32k', '-application', 'voip', '-avoid_negative_ts', 'make_zero', out]
                 : ['-y', '-i', base + '.in', '-vf', 'scale=512:512:force_original_aspect_ratio=decrease,pad=512:512:(ow-iw)/2:(oh-ih)/2:color=0x00000000', '-c:v', 'libwebp', '-q:v', '70', out];
             try {
                 fs.writeFileSync(base + '.in', buf);
@@ -243,12 +243,12 @@ export async function sendToWhatsApp(chatId, content, replyTo = null, media = nu
                 mime = wantOgg ? 'audio/ogg; codecs=opus' : 'image/webp';
             } catch (e) {
                 console.log(chalk.yellow('⚠️ Falta ffmpeg (pkg install ffmpeg): ' + e.message));
-                if (wantOgg) mime = 'audio/ogg; codecs=opus';
+                if (wantOgg) { try { fs.unlinkSync(base + '.in'); fs.unlinkSync(out); } catch (x) {} throw new Error('No se pudo convertir la nota de voz a OGG/Opus: ' + e.message); }
             }
             try { fs.unlinkSync(base + '.in'); fs.unlinkSync(out); } catch (e) {}
         }
         const body = media.type === 'video' ? { video: buf, caption: content || undefined }
-                   : media.type === 'audio' ? { audio: buf, mimetype: mime, ptt: !!media.ptt }
+                   : media.type === 'audio' ? { audio: buf, mimetype: mime, ptt: !!media.ptt, ...(media.viewOnce ? { viewOnce: true } : {}) }
                    : media.type === 'sticker' ? { sticker: buf }
                    : media.type === 'document' ? { document: buf, fileName: media.fileName || 'archivo', mimetype: mime, caption: content || undefined }
                    : { image: buf, caption: content || undefined, ...(media.viewOnce ? { viewOnce: true } : {}) };

@@ -765,10 +765,14 @@ function updateSendIcon() {
 }
 setInterval(updateSendIcon, 250)
 
+/* wa-voice-gestures */
 function sendOrRecord() {
-  if (rec) return stopRecording(true)
+  // El micrófono funciona por gestos (vrInit): mantener = grabar, soltar = enviar.
+  if (Date.now() < vr.suppressUntil) return
+  if (rec || vr.starting) return
   if (document.getElementById('msgInput').value.trim() || pendingImage) return sendMessage()
-  startRecording()
+  if (!window.PointerEvent) { vr.locked = true; vrShowLocked(); startRecording(); return }
+  vrToast(VR_HINT)
 }
 
 document.getElementById('camInput').addEventListener('change', e => {
@@ -785,29 +789,164 @@ document.getElementById('camInput').addEventListener('change', e => {
 document.getElementById('avatar').style.cursor = 'pointer'
 document.getElementById('avatar').onclick = () => { location.href = (chatId.endsWith('@g.us') ? '/group.html?id=' : '/contact.html?id=') + encodeURIComponent(chatId) }
 
+// ===== Notas de voz estilo WhatsApp =====
+// Mantener el micrófono = grabar · soltar = enviar · deslizar a la izquierda = cancelar · deslizar arriba = bloquear.
+// MediaRecorder, el formato y el envío por socket son los mismos de antes: solo cambia la interfaz.
+const VR_HINT = 'Mantén pulsado para grabar, suelta para enviar'
+// Micrófono para notas de voz: sin cancelación de eco (en Android activa el modo «llamada», que baja el volumen
+// de captura y de reproducción), con control automático de ganancia. Si el navegador no lo acepta, se usa el modo anterior.
+const VR_MIC = { audio: { echoCancellation: false, noiseSuppression: true, autoGainControl: true, channelCount: 1 } }
+const VR_LOCK_PX = 90
+/* wa-voice-once */
+const vr = { once: false, starting: false, aborted: false, holding: false, locked: false, paused: false, pid: null, downPid: null, sx: 0, sy: 0, pausedMs: 0, pauseAt: 0, suppressUntil: 0, player: null, playerUrl: '' }
+const VR_IC = {
+  mic: '<svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.8 11.5a6.2 6.2 0 0 0 12.4 0M12 18v3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>',
+  left: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg>',
+  lock: '<svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor"><path d="M6 10.5h12a1.5 1.5 0 0 1 1.5 1.5v7.5A1.5 1.5 0 0 1 18 21H6a1.5 1.5 0 0 1-1.5-1.5V12A1.5 1.5 0 0 1 6 10.5z"/><path d="M8 10.5V7a4 4 0 0 1 7.6-1.7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>',
+  up: '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 15l6-6 6 6"/></svg>',
+  trash: '<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>',
+  pause: '<svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></svg>',
+  once: '<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9.2" stroke-dasharray="2.6 2.8"/><path d="M10.4 9.8l2-1.4V16"/></svg>',
+  play: '<svg viewBox="0 0 24 24" width="28" height="28" fill="currentColor"><path d="M7 4.5v15l12.5-7.5z"/></svg>',
+  send: '<svg viewBox="0 0 24 24" width="26" height="26" fill="currentColor"><path d="M3.4 20.4 21 12 3.4 3.6 3.4 10.2 15 12 3.4 13.8z"/></svg>'
+}
+function vrBtn() { return document.getElementById('sendBtn') }
+function vrCancelPx() { return Math.min(150, window.innerWidth * 0.35) }
+function vrFmt(ms) { const s = Math.max(0, Math.floor(ms / 1000)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0') }
+function vrElapsed() { if (!rec || !recStart) return 0; return (vr.paused ? vr.pauseAt : Date.now()) - recStart - vr.pausedMs }
+function vrTick() { const t = vrFmt(vrElapsed()); ['vrHoldTime', 'vrLockTime'].forEach(id => { const e = document.getElementById(id); if (e) e.textContent = t }) }
+function vrBuzz(p) { try { if (navigator.vibrate) navigator.vibrate(p) } catch (e) {} }
+function vrToast(t) {
+  let e = document.getElementById('pgToast')
+  if (!e) { e = document.createElement('div'); e.id = 'pgToast'; document.body.appendChild(e) }
+  e.textContent = t
+  e.style.display = 'block'
+  clearTimeout(vrToast._t)
+  vrToast._t = setTimeout(() => { e.style.display = 'none' }, 2200)
+}
+
+function vrRemoveUI() {
+  ;['vrHold', 'vrLock', 'vrLockHint'].forEach(id => { const e = document.getElementById(id); if (e) e.remove() })
+  document.getElementById('inputArea').classList.remove('vr-holding', 'vr-locked')
+  const b = vrBtn()
+  b.classList.remove('vr-big')
+  b.style.transform = ''
+  b.style.transition = ''
+}
+function vrShowHold() {
+  vrRemoveUI()
+  const btn = vrBtn(), r = btn.getBoundingClientRect()
+  document.getElementById('inputArea').classList.add('vr-holding')
+  const bar = document.createElement('div')
+  bar.id = 'vrHold'
+  bar.innerHTML = '<span class="vr-recmic">' + VR_IC.mic + '</span><span class="vr-time" id="vrHoldTime">0:00</span><span class="vr-slide" id="vrSlide">' + VR_IC.left + 'Desliza para cancelar</span>'
+  btn.before(bar)
+  const lk = document.createElement('div')
+  lk.id = 'vrLockHint'
+  lk.innerHTML = VR_IC.lock + VR_IC.up
+  lk.style.left = (r.left + r.width / 2 - 24) + 'px'
+  lk.style.top = Math.max(60, r.top - 130) + 'px'
+  document.body.appendChild(lk)
+  btn.classList.add('vr-big')
+}
+function vrShowLocked() {
+  vrRemoveUI()
+  document.getElementById('inputArea').classList.add('vr-locked')
+  const p = document.createElement('div')
+  p.id = 'vrLock'
+  p.innerHTML =
+    '<div class="vr-top"><button type="button" class="vr-play" id="vrPlay" aria-label="Escuchar">' + VR_IC.play + '</button><span class="vr-dot"></span>' +
+    '<div class="vr-track"><i id="vrKnob"></i></div><span class="vr-time" id="vrLockTime">' + vrFmt(vrElapsed()) + '</span><button type="button" class="vr-once" id="vrOnce" aria-label="Ver una vez">' + VR_IC.once + '</button></div>' +
+    '<div class="vr-row"><button type="button" class="vr-del" id="vrDel" aria-label="Eliminar">' + VR_IC.trash + '</button>' +
+    '<button type="button" class="vr-pause" id="vrPause"></button>' +
+    '<button type="button" class="vr-send" id="vrSend" aria-label="Enviar">' + VR_IC.send + '</button></div>'
+  vrBtn().before(p)
+  const g = fn => () => { if (Date.now() < vr.suppressUntil) return; fn() }
+  p.querySelector('#vrDel').onclick = g(() => stopRecording(false))
+  p.querySelector('#vrSend').onclick = g(() => stopRecording(true))
+  p.querySelector('#vrPause').onclick = g(vrTogglePause)
+  p.querySelector('#vrPlay').onclick = g(vrTogglePreview)
+  p.querySelector('#vrOnce').onclick = g(vrToggleOnce)
+  vrPaintLocked()
+}
+function vrPaintLocked() {
+  const p = document.getElementById('vrLock')
+  if (!p) return
+  p.classList.toggle('paused', vr.paused)
+  p.classList.toggle('once', vr.once)
+  p.querySelector('#vrPause').innerHTML = vr.paused ? VR_IC.mic + '<span>Continuar</span>' : VR_IC.pause + '<span>Pausar</span>'
+}
+function vrPaintPlay(on) { const b = document.getElementById('vrPlay'); if (b) b.innerHTML = on ? VR_IC.pause : VR_IC.play }
+function vrStopPreview() {
+  const a = vr.player
+  vr.player = null
+  if (a) { try { a.pause() } catch (e) {} }
+  if (vr.playerUrl) { URL.revokeObjectURL(vr.playerUrl); vr.playerUrl = '' }
+  const k = document.getElementById('vrKnob')
+  if (k) k.style.left = '0%'
+  vrPaintPlay(false)
+}
+// Vista previa al pausar: reproduce lo grabado hasta ahora (no cambia lo que se envía)
+function vrTogglePreview() {
+  if (!rec || !vr.paused) return
+  const a = vr.player
+  if (a) { if (a.paused) a.play().then(() => vrPaintPlay(true)).catch(() => {}); else { a.pause(); vrPaintPlay(false) } return }
+  try { rec.requestData() } catch (e) {}
+  setTimeout(() => {
+    if (!rec || !vr.paused || vr.player) return
+    vr.playerUrl = URL.createObjectURL(new Blob(recChunks, { type: rec.mimeType || 'audio/webm' }))
+    const p = new Audio(vr.playerUrl)
+    vr.player = p
+    const total = Math.max(0.5, vrElapsed() / 1000)
+    p.ontimeupdate = () => { const k = document.getElementById('vrKnob'); if (k) k.style.left = Math.min(100, p.currentTime / total * 100) + '%' }
+    p.onended = () => { vrPaintPlay(false); const k = document.getElementById('vrKnob'); if (k) k.style.left = '0%' }
+    p.play().then(() => vrPaintPlay(true)).catch(() => vrToast('No se pudo reproducir la vista previa'))
+  }, 150)
+}
+function vrTogglePause() {
+  if (!rec) return
+  try {
+    if (!vr.paused) { rec.pause(); vr.paused = true; vr.pauseAt = Date.now() }
+    else { vrStopPreview(); rec.resume(); vr.pausedMs += Date.now() - vr.pauseAt; vr.paused = false; vr.pauseAt = 0 }
+  } catch (e) { vrToast('Este navegador no permite pausar la grabación') }
+  vrPaintLocked()
+  vrTick()
+}
+// Ver una vez: se marca en el panel bloqueado (grabando o en pausa) y se aplica al enviar
+function vrToggleOnce() {
+  vr.once = !vr.once
+  vrPaintLocked()
+  vrToast(vr.once ? 'Se enviará para escuchar una sola vez' : 'Envío normal')
+}
+function vrReset() {
+  vrStopPreview()
+  vrRemoveUI()
+  vr.once = false; vr.holding = false; vr.locked = false; vr.paused = false; vr.pid = null; vr.pausedMs = 0; vr.pauseAt = 0
+}
+
 async function startRecording() {
+  if (rec || vr.starting) return
+  vr.starting = true
   let stream
-  try { stream = await navigator.mediaDevices.getUserMedia({ audio: true }) } catch (e) { alert('No se pudo acceder al micrófono'); return }
+  try { stream = await navigator.mediaDevices.getUserMedia(VR_MIC).catch(() => navigator.mediaDevices.getUserMedia({ audio: true })) } catch (e) { vr.starting = false; vrReset(); alert('No se pudo acceder al micrófono'); return }
+  vr.starting = false
+  if (vr.aborted) { vr.aborted = false; stream.getTracks().forEach(t => t.stop()); return }
   recChunks = []
   rec = new MediaRecorder(stream)
   rec.ondataavailable = e => { if (e.data.size) recChunks.push(e.data) }
   rec.start()
   recStart = Date.now()
-  document.getElementById('pill').style.display = 'none'
-  const bar = document.createElement('div')
-  bar.id = 'recbar'
-  bar.innerHTML = '<span onclick="stopRecording(false)" style="font-size:22px;cursor:pointer">🗑</span><span style="color:#ff5c5c">●</span><span id="rectime">0:00</span>'
-  document.getElementById('sendBtn').before(bar)
-  setSendIcon(true)
-  recTimer = setInterval(() => {
-    const s = Math.floor((Date.now() - recStart) / 1000)
-    document.getElementById('rectime').textContent = Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0')
-  }, 500)
+  vr.pausedMs = 0; vr.pauseAt = 0; vr.paused = false
+  vrBuzz(20)
+  clearInterval(recTimer)
+  recTimer = setInterval(vrTick, 250)
+  vrTick()
 }
 
 function stopRecording(send) {
   if (!rec) return
   const r = rec
+  const once = !!vr.once
   rec = null
   clearInterval(recTimer)
   r.onstop = () => {
@@ -816,17 +955,83 @@ function stopRecording(send) {
       const blob = new Blob(recChunks, { type: r.mimeType || 'audio/webm' })
       const fr = new FileReader()
       fr.onload = () => {
-        socket.emit('send_message', { chatId, content: '', senderName: 'Panel', type: 'audio', ptt: true, mediaUrl: fr.result, replyTo: replyTo || undefined })
+        socket.emit('send_message', { chatId, content: '', senderName: 'Panel', type: 'audio', ptt: true, viewOnce: once || undefined, mediaUrl: fr.result, replyTo: replyTo || undefined })
         if (replyTo && typeof cancelReply === 'function') cancelReply()
       }
       fr.readAsDataURL(blob)
     }
   }
   r.stop()
-  const bar = document.getElementById('recbar')
-  if (bar) bar.remove()
-  document.getElementById('pill').style.display = ''
+  vrReset()
 }
+
+// ---- gestos ----
+function vrRelease() {
+  vr.holding = false
+  if (!rec) { if (vr.starting) vr.aborted = true; vrReset(); vrToast(VR_HINT); return }
+  if (vrElapsed() < 700) { stopRecording(false); vrToast(VR_HINT); return }
+  stopRecording(true)
+}
+function vrCancel() {
+  vr.holding = false
+  vrBuzz(40)
+  if (rec) stopRecording(false)
+  else { if (vr.starting) vr.aborted = true; vrReset() }
+}
+function vrLock() {
+  vr.holding = false
+  vr.locked = true
+  vrBuzz(20)
+  try { vrBtn().releasePointerCapture(vr.pid) } catch (e) {}
+  vrShowLocked()
+}
+function vrInit() {
+  const btn = vrBtn()
+  if (!btn || !window.PointerEvent) return
+  btn.addEventListener('contextmenu', e => { if (btn.dataset.ic === 'mic' || vr.holding) e.preventDefault() })
+  btn.addEventListener('pointerdown', e => {
+    if (e.pointerType === 'mouse' && e.button !== 0) return
+    if (vr.holding || vr.locked || vr.starting || rec) return
+    if (document.getElementById('msgInput').value.trim() || pendingImage) return   // modo «enviar texto»: sigue con el click normal
+    e.preventDefault()
+    try { btn.setPointerCapture(e.pointerId) } catch (er) {}
+    vr.holding = true; vr.aborted = false; vr.pid = e.pointerId; vr.downPid = e.pointerId; vr.sx = e.clientX; vr.sy = e.clientY
+    vr.suppressUntil = Infinity
+    vrShowHold()
+    startRecording()
+  })
+  btn.addEventListener('pointermove', e => {
+    if (!vr.holding || e.pointerId !== vr.pid) return
+    const dx = Math.min(0, e.clientX - vr.sx), dy = Math.min(0, e.clientY - vr.sy)
+    const slide = document.getElementById('vrSlide'), lk = document.getElementById('vrLockHint')
+    btn.style.transition = 'none'
+    if (-dx >= -dy) {
+      btn.style.transform = 'translateX(' + dx + 'px) scale(1.55)'
+      if (slide) { slide.style.transform = 'translateX(' + (dx * 0.6) + 'px)'; slide.style.opacity = String(Math.max(0, 1 + dx / vrCancelPx())) }
+      if (lk) lk.style.transform = ''
+      if (-dx >= vrCancelPx()) vrCancel()
+    } else {
+      btn.style.transform = 'translateY(' + dy + 'px) scale(1.55)'
+      if (slide) { slide.style.transform = ''; slide.style.opacity = '' }
+      if (lk) lk.style.transform = 'translateY(' + Math.max(dy * 0.5, -40) + 'px)'
+      if (-dy >= VR_LOCK_PX) vrLock()
+    }
+  })
+  const up = e => {
+    if (!vr.holding || e.pointerId !== vr.pid) return
+    if (e.type === 'pointerup') vrRelease()
+    else if (rec) vrLock()   // el sistema interrumpió el gesto: se conserva la grabación bloqueada
+    else { vr.holding = false; if (vr.starting) vr.aborted = true; vrReset(); vrToast(VR_HINT) }
+  }
+  btn.addEventListener('pointerup', up)
+  btn.addEventListener('pointercancel', up)
+  btn.addEventListener('lostpointercapture', up)
+  // Evita que el click que sigue al gesto vuelva a disparar sendOrRecord
+  const done = e => { if (e.pointerId === vr.downPid) { vr.downPid = null; vr.suppressUntil = Date.now() + 450 } }
+  document.addEventListener('pointerup', done, true)
+  document.addEventListener('pointercancel', done, true)
+}
+vrInit()
 
 function closeEmoji() { const p = document.getElementById('epanel'); if (p) p.remove() }
 
