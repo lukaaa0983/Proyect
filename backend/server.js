@@ -14,6 +14,7 @@ import { registerPhotoRoutes } from "./photos.js"
 import { getContacts } from "../bot/lib/contacts.js"
 import { registerActivity } from "./activity.js"
 import { registerCallRoutes } from "./calls.js"
+import { registerGroupCallRoutes } from "./group-call.js"
 import nodeCrypto from "crypto"
 import { registerSettingsRoutes, prefsInjector } from "./settings-api.js"
 
@@ -84,6 +85,7 @@ app.use(express.static(path.join(__dirname, "public")))
 app.use("/media", express.static(db.MEDIA_DIR))
 registerActivity(app, { io, getBot: () => botModule, db })
 registerCallRoutes(app, { io })
+registerGroupCallRoutes(app, { io, db, getBot: () => botModule })
 registerChatActions(app, { io, db })
 registerPhotoRoutes(app, { io, db, getBot: () => botModule })
 registerNovedades(app, { io, db, getBot: () => botModule })
