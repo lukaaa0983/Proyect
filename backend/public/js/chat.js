@@ -929,6 +929,9 @@ async function startRecording() {
   vr.starting = true
   let stream
   try { stream = await navigator.mediaDevices.getUserMedia(VR_MIC).catch(() => navigator.mediaDevices.getUserMedia({ audio: true })) } catch (e) { vr.starting = false; vrReset(); alert('No se pudo acceder al micrófono'); return }
+  if (window.PGVoiceFX && window.PGVoiceFX.active()) {
+    try { stream = await window.PGVoiceFX.process(stream) } catch (e) { stream.getTracks().forEach(t => t.stop()); vr.starting = false; vrReset(); vrToast('No se pudo aplicar el efecto de voz. Elige «Normal» para grabar sin efecto.'); return }
+  }
   vr.starting = false
   if (vr.aborted) { vr.aborted = false; stream.getTracks().forEach(t => t.stop()); return }
   recChunks = []
